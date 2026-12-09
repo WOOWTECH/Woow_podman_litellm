@@ -34,7 +34,7 @@ tests/smoke.sh
 | 後台登入有效時間 | `LITELLM_UI_SESSION_DURATION` | `24h`（1h–24h） | 重跑安裝程式；之後的登入才適用 |
 | 記錄等級 | `LITELLM_LOG` | `INFO` | 重跑安裝程式 |
 | 用量明細保留天數 | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | 重跑安裝程式（寫進 `config.yaml`） |
-| 檢查密碼是否外洩 | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | 重跑安裝程式（寫進 `config.yaml`） |
+| 檢查密碼是否外洩 | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | 重跑安裝程式；只有關閉時寫進 `config.yaml`，開啟時以 LiteLLM 自己的設定為準 |
 | API 說明頁（/docs） | `LITELLM_API_DOCS` | `true` | 重跑安裝程式；關閉時 /docs、/redoc、/openapi.json 回 404 |
 | 自訂環境變數 | `~/.config/litellm/litellm-extra.env` | 空 | 重新啟動 LiteLLM |
 

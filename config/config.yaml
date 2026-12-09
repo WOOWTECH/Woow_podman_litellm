@@ -1,9 +1,10 @@
 # Aligned with woow-paas-charts charts/litellm 0.3.16 at cbe71358.
 # Models, provider credentials and budgets belong in the database and Admin UI.
 # A template: scripts/install.sh renders the double-at tokens (quadlet/render-vars) from
-# ~/.config/litellm/litellm.env through scripts/render-args.sh: LITELLM_SPEND_LOGS_RETENTION
-# and LITELLM_PASSWORD_BREACH_CHECK. Since LiteLLM 1.103 a key set here beats the same setting
-# edited in the Admin UI.
+# ~/.config/litellm/litellm.env through scripts/render-args.sh: LITELLM_SPEND_LOGS_RETENTION,
+# and password_policy_check_breached_passwords: false only when LITELLM_PASSWORD_BREACH_CHECK is
+# false (like the HA add-on). Since LiteLLM 1.103 a key set here beats the same setting edited in
+# the Admin UI, so a key that is not needed is left out.
 model_list: []
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
@@ -14,7 +15,7 @@ general_settings:
   database_connection_pool_limit: 10
   proxy_batch_write_at: 60
   trusted_proxy_ranges: ["127.0.0.1/32"]
-  password_policy_check_breached_passwords: @@LITELLM_PASSWORD_BREACH_CHECK@@
+  @@LITELLM_BREACH_CHECK_YAML@@
 litellm_settings:
   drop_params: true
   request_timeout: 90

@@ -9,10 +9,10 @@
   - 後台帳號（`LITELLM_UI_USERNAME`）、記錄等級（`LITELLM_LOG`）：原本就有，現在也能在設定頁改。
   - 後台登入有效時間（新，`LITELLM_UI_SESSION_DURATION`，1h–24h，預設 24h＝LiteLLM 原本的值）。
   - 用量明細保留天數（新，`LITELLM_SPEND_LOGS_RETENTION`，預設 90d＝原本寫死在 `config/config.yaml` 的值）。
-  - 檢查密碼是否外洩（新，`LITELLM_PASSWORD_BREACH_CHECK`，預設開啟＝LiteLLM 原本的行為）。
+  - 檢查密碼是否外洩（新，`LITELLM_PASSWORD_BREACH_CHECK`，預設開啟）：與 HA 外掛相同，只有關閉時才在 `config.yaml` 寫入 `password_policy_check_breached_passwords: false`；開啟時不寫，以 LiteLLM 自己的設定為準（未設定時預設開啟），和原本一樣。
   - API 說明頁 /docs（新，`LITELLM_API_DOCS`，預設開啟＝原本固定的 `DOCS_URL=/docs`；關閉時與 PaaS、HA 相同，設定 `NO_DOCS`、`NO_REDOC`、`NO_OPENAPI`）。
   - 自訂環境變數（新）：存在 `~/.config/litellm/litellm-extra.env`（0600），容器以 `EnvironmentFile=` 讀取；套件管理的變數一律拒絕。
-- `config/config.yaml` 改成安裝時渲染的範本：保留天數與密碼外洩檢查由 env 檔決定（`scripts/render-args.sh`，`tests/dryrun.sh` 也用它渲染）。
+- `config/config.yaml` 改成安裝時渲染的範本：保留天數與（關閉時的）密碼外洩檢查由 env 檔決定（`scripts/render-args.sh`，`tests/dryrun.sh` 也用它渲染）。
 - `scripts/install.sh`：舊的 env 檔缺少上述新鍵時自動補上預設值（行為不變）；每次執行寫入 `~/.config/litellm/package-dir`，設定頁靠它找到套件；`litellm-extra.env` 不存在時建立空檔。設定頁以 `install.sh --no-pull` 套用，不會順便建置或拉取映像。
 - `scripts/backup.sh` 一併備份 `litellm-extra.env`。
 - 升級後第一次執行 `scripts/install.sh`／`scripts/upgrade.sh` 時，因單元與 `config.yaml` 多了上述設定，LiteLLM 會重新啟動一次；值都與先前相同。

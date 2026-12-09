@@ -68,12 +68,21 @@ for env in "$REPO/config/litellm.env.example" "$REPO"/tests/fixtures/*.env; do
   fi
 done
 if grep -qx '  maximum_spend_logs_retention_period: "90d"' "$WORK/config-litellm/config.yaml" \
-  && grep -qx '  password_policy_check_breached_passwords: true' "$WORK/config-litellm/config.yaml" \
-  && grep -qx '  maximum_spend_logs_retention_period: "30d"' "$WORK/config-locked-down/config.yaml" \
-  && grep -qx '  password_policy_check_breached_passwords: false' "$WORK/config-locked-down/config.yaml"; then
-  local_ok "config.yaml: retention and breach check follow the env file"
+  && grep -qx '  maximum_spend_logs_retention_period: "30d"' "$WORK/config-locked-down/config.yaml"; then
+  local_ok "config.yaml: the spend log retention follows the env file"
 else
-  local_fail "config.yaml: retention or breach check does not follow the env file"
+  local_fail "config.yaml: the spend log retention does not follow the env file"
+fi
+# Like the HA add-on, the breached-password key is written only to turn the check off: since
+# LiteLLM 1.103 a key in config.yaml beats the value saved in the Admin UI.
+breach_key='^[[:space:]]*password_policy_check_breached_passwords[[:space:]]*:'
+if ! grep -qE "$breach_key" "$WORK/config-litellm/config.yaml" \
+  && ! grep -qE "$breach_key" "$WORK/config-lan/config.yaml" \
+  && [[ $(grep -cE "$breach_key" "$WORK/config-locked-down/config.yaml") == 1 ]] \
+  && grep -qx '  password_policy_check_breached_passwords: false' "$WORK/config-locked-down/config.yaml"; then
+  local_ok "config.yaml: breached-password check absent when on, false when off"
+else
+  local_fail "config.yaml: the breached-password key must be absent when on and false when off"
 fi
 
 # Loopback by default; no cloudflared anywhere (the k3s tunnel token must never be reused).

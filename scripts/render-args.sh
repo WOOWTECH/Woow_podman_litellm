@@ -27,9 +27,16 @@ render_args() {
   # general_settings.maximum_spend_logs_retention_period: <n>d or <n>h, like the HA add-on.
   retention=${value[LITELLM_SPEND_LOGS_RETENTION]}
   ql_assert_match LITELLM_SPEND_LOGS_RETENTION "$retention" '[1-9][0-9]{0,3}[dh]'
-  # general_settings.password_policy_check_breached_passwords (LiteLLM's default: true).
+  # general_settings.password_policy_check_breached_passwords, written only to turn the check off,
+  # like the HA add-on: since LiteLLM 1.103 a key in config.yaml beats the value saved in the Admin
+  # UI, so "on" leaves the key out and LiteLLM's own setting applies (default: on).
   breach=${value[LITELLM_PASSWORD_BREACH_CHECK]}
   ql_assert_match LITELLM_PASSWORD_BREACH_CHECK "$breach" 'true|false'
+  if [[ $breach == false ]]; then
+    breach='password_policy_check_breached_passwords: false'
+  else
+    breach="# password_policy_check_breached_passwords is not set: LiteLLM's own setting applies (on by default)"
+  fi
   docs=${value[LITELLM_API_DOCS]}
   # The API docs switch of the PaaS chart (litellm.apiDocs) and the HA add-on (api_docs): either
   # DOCS_URL=/docs (Swagger UI; ReDoc and /openapi.json stay at their defaults) or all three off.
@@ -40,7 +47,7 @@ render_args() {
     *) ql_die "LITELLM_API_DOCS must be true or false (got '$docs')" ;;
   esac
   RENDER_ARGS+=("LITELLM_UI_SESSION_DURATION=$session" "LITELLM_SPEND_LOGS_RETENTION=$retention"
-    "LITELLM_PASSWORD_BREACH_CHECK=$breach")
+    "LITELLM_BREACH_CHECK_YAML=$breach")
 }
 
 render_config() {

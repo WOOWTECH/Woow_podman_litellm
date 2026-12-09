@@ -337,15 +337,20 @@ render_config "$2" "$3"
         check(not any('@@' in line for line in unit + config), f'{name}: an unrendered token is left')
         return (unit, config), ''
 
+    def breach_keys(config):
+        # Lines that set the breached-password check; the HA add-on (and this package) writes the key only
+        # to turn the check off, since a key in config.yaml beats the value saved in the Admin UI.
+        return [line for line in config if line.strip().startswith('password_policy_check_breached_passwords')]
+
     (unit, config), _ = render(ENV_EXAMPLE, 'example')
     for line in ('Environment=DOCS_URL=/docs', 'Environment=LITELLM_UI_SESSION_DURATION=24h',
                  'Environment=LITELLM_LOG=INFO', 'Environment=UI_USERNAME=admin',
                  'EnvironmentFile=%h/.config/litellm/litellm-extra.env'):
         check(line in unit, f'the example renders without {line!r}')
     check(not any(line.startswith('Environment=NO_') for line in unit), 'the example turns the API docs off')
-    for line in ('  maximum_spend_logs_retention_period: "90d"', '  password_policy_check_breached_passwords: true',
-                 'model_list: []'):
+    for line in ('  maximum_spend_logs_retention_period: "90d"', 'model_list: []'):
         check(line in config, f'the example config.yaml lacks {line!r}')
+    check(not breach_keys(config), f'the check is on, yet config.yaml sets it: {breach_keys(config)}')
     # What the page stored above (30d, API docs off), then every other field changed through the engine too.
     code, answer, _ = settings('apply', request={'set': {'ui_username': 'gw-admin', 'ui_session_duration': '4h',
                                                          'log_level': 'ERROR', 'password_breach_check': False}})
@@ -356,8 +361,9 @@ render_config "$2" "$3"
                  'Environment=UI_USERNAME=gw-admin'):
         check(line in unit, f'the stored settings render without {line!r}')
     check(not any(line.startswith('Environment=DOCS_URL=') for line in unit), 'DOCS_URL is set with the docs off')
-    for line in ('  maximum_spend_logs_retention_period: "30d"', '  password_policy_check_breached_passwords: false'):
-        check(line in config, f'the stored settings render a config.yaml without {line!r}')
+    check('  maximum_spend_logs_retention_period: "30d"' in config, 'the stored retention is not rendered')
+    check(breach_keys(config) == ['  password_policy_check_breached_passwords: false'],
+          f'the check is off, yet config.yaml has {breach_keys(config)}')
     # An env file from before these settings renders today's behaviour; a bad hand-edited value stops the render.
     older = work / 'older.env'
     older.write_text(''.join(line + '\n' for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
@@ -367,7 +373,8 @@ render_config "$2" "$3"
     (unit, config), _ = render(older, 'older')
     check('Environment=DOCS_URL=/docs' in unit and 'Environment=LITELLM_UI_SESSION_DURATION=24h' in unit,
           'an older env file does not render the earlier defaults')
-    check('  maximum_spend_logs_retention_period: "90d"' in config, 'an older env file changes the retention')
+    check('  maximum_spend_logs_retention_period: "90d"' in config and not breach_keys(config),
+          'an older env file changes the retention or sets the breached-password check')
     for bad in ('LITELLM_API_DOCS=maybe', 'LITELLM_UI_SESSION_DURATION=48h', 'LITELLM_SPEND_LOGS_RETENTION=forever',
                 'LITELLM_PASSWORD_BREACH_CHECK=yes'):
         broken = work / 'broken.env'

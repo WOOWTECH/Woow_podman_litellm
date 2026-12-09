@@ -45,7 +45,7 @@ Host settings live in `~/.config/litellm/litellm.env` (0600). Edit it and re-run
 | Admin UI session length | `LITELLM_UI_SESSION_DURATION` | `24h` (1h-24h) | installer re-run; later sign-ins |
 | Log level | `LITELLM_LOG` | `INFO` | installer re-run |
 | Spend log retention | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | installer re-run (rendered into `config.yaml`) |
-| Breached-password check | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | installer re-run (rendered into `config.yaml`) |
+| Breached-password check | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | installer re-run; only `false` is written into `config.yaml`, on leaves LiteLLM's own setting |
 | API docs (`/docs`) | `LITELLM_API_DOCS` | `true` | installer re-run; off = `/docs`, `/redoc`, `/openapi.json` answer 404 |
 | Custom environment variables | `~/.config/litellm/litellm-extra.env` | empty | LiteLLM restart |
 

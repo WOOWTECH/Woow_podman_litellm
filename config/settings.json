@@ -80,7 +80,7 @@
     {
       "key": "password_breach_check",
       "label": "檢查密碼是否外洩",
-      "description": "LiteLLM 以 Have I Been Pwned 檢查後台資料庫使用者設定的新密碼（k-anonymity，只送出雜湊的前 5 碼；查詢失敗時照常允許）。上方「後台帳號」的登入不在檢查範圍。關閉後不再連線 api.pwnedpasswords.com。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "description": "LiteLLM 以 Have I Been Pwned 檢查後台資料庫使用者設定的新密碼（k-anonymity，只送出雜湊的前 5 碼；查詢失敗時照常允許）。上方「後台帳號」的登入不在檢查範圍。開啟時不寫進 config.yaml，以 LiteLLM 自己的設定為準（預設開啟）；關閉時寫進 config.yaml，優先於 LiteLLM 後台的設定，不再連線 api.pwnedpasswords.com。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
       "type": "boolean",
       "default": true,
       "apply": "install",
