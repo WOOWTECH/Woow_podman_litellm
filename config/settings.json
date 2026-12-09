@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "app": "litellm",
+  "title": "LiteLLM",
+  "env_file": ".config/litellm/litellm.env",
+  "version": [
+    {"image_tag": "quadlet/litellm.container"},
+    {"changelog": "CHANGELOG.md"},
+    {"git": "describe"}
+  ],
+  "docs": {
+    "guide": "README_zh-TW.md",
+    "changelog": "CHANGELOG.md",
+    "homepage": "https://github.com/WOOWTECH/Woow_podman_litellm"
+  },
+  "units": ["litellm.service"],
+  "install": {"argv": ["scripts/install.sh", "--no-pull"]},
+  "apply_timeout": 1800,
+  "fields": [
+    {
+      "key": "ui_username",
+      "label": "後台帳號",
+      "description": "LiteLLM 管理介面（/ui）的登入帳號，只能用英文字母、數字、點、底線與連字號。改了之後所有後台登入會被登出，請用新帳號登入；密碼不變（更換密碼請用 scripts/rotate-secrets.sh --ui）。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "text",
+      "minlength": 1,
+      "maxlength": 64,
+      "pattern": "[A-Za-z0-9._-]+",
+      "default": "admin",
+      "required": true,
+      "apply": "install",
+      "env": "LITELLM_UI_USERNAME"
+    },
+    {
+      "key": "ui_session_duration",
+      "label": "後台登入有效時間",
+      "description": "後台登入一次可以用多久，1h 到 24h（預設 24h，與 LiteLLM 原本相同）。只影響之後的登入，已登入的維持原本的期限。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "text",
+      "maxlength": 3,
+      "pattern": "([1-9]|1[0-9]|2[0-4])h",
+      "placeholder": "例如 4h",
+      "default": "24h",
+      "required": true,
+      "apply": "install",
+      "env": "LITELLM_UI_SESSION_DURATION"
+    },
+    {
+      "key": "log_level",
+      "label": "記錄等級",
+      "description": "LiteLLM 寫進「日誌」的詳細程度。ERROR 是 LiteLLM 建議的正式環境設定；INFO、DEBUG 會寫入較多請求細節（DEBUG 含請求內容），只在排查問題時使用。預設 INFO（與先前相同）。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "select",
+      "options": [
+        {"value": "CRITICAL", "label": "CRITICAL（只記嚴重錯誤）"},
+        {"value": "ERROR", "label": "ERROR（只記錯誤）"},
+        {"value": "WARNING", "label": "WARNING（另記警告）"},
+        {"value": "INFO", "label": "INFO（一般資訊）"},
+        {"value": "DEBUG", "label": "DEBUG（除錯模式）"}
+      ],
+      "default": "INFO",
+      "required": true,
+      "apply": "install",
+      "env": "LITELLM_LOG"
+    },
+    {
+      "key": "spend_logs_retention",
+      "label": "用量明細保留天數",
+      "description": "每筆請求的明細紀錄（資料庫成長的主因）保留多久，超過的每天自動刪除。在 LiteLLM 後台改這項不會生效，請在這裡設定。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "select",
+      "options": [
+        {"value": "7d", "label": "7 天"},
+        {"value": "30d", "label": "30 天"},
+        {"value": "90d", "label": "90 天"},
+        {"value": "180d", "label": "180 天"},
+        {"value": "365d", "label": "365 天"}
+      ],
+      "default": "90d",
+      "required": true,
+      "apply": "install",
+      "env": "LITELLM_SPEND_LOGS_RETENTION"
+    },
+    {
+      "key": "password_breach_check",
+      "label": "檢查密碼是否外洩",
+      "description": "LiteLLM 以 Have I Been Pwned 檢查後台資料庫使用者設定的新密碼（k-anonymity，只送出雜湊的前 5 碼；查詢失敗時照常允許）。上方「後台帳號」的登入不在檢查範圍。關閉後不再連線 api.pwnedpasswords.com。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "boolean",
+      "default": true,
+      "apply": "install",
+      "env": "LITELLM_PASSWORD_BREACH_CHECK"
+    },
+    {
+      "key": "api_docs",
+      "label": "API 說明頁（/docs）",
+      "description": "開啟時任何人都能看到 /docs、/redoc 的 API 說明頁與 /openapi.json（只列出端點，呼叫仍需金鑰）；關閉後這些頁面回 404。首頁（/）一律轉到管理介面。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "type": "boolean",
+      "default": true,
+      "apply": "install",
+      "env": "LITELLM_API_DOCS"
+    },
+    {
+      "key": "env_vars",
+      "label": "自訂環境變數",
+      "description": "進階設定：每一筆會成為 LiteLLM 容器的一個環境變數（KEY=VALUE），例如 HTTPS_PROXY、NO_PROXY、TZ。值會顯示在這個頁面，存在 ~/.config/litellm/litellm-extra.env（權限 0600）並一起備份；請勿放金鑰（模型與供應商金鑰請在 LiteLLM 後台設定）。由套件或上方項目管理的變數（資料庫、金鑰、後台帳號、API 說明頁、ChatGPT 外掛，以及 WOOW_、PRISMA_、PYTHON 開頭等）不能在這裡設定。儲存後會重新啟動 LiteLLM；停止中的 LiteLLM 下次啟動時才套用。",
+      "type": "env_list",
+      "group": "advanced",
+      "storage": {"kind": "env_block", "file": ".config/litellm/litellm-extra.env"},
+      "max_items": 64,
+      "maxlength": 4095,
+      "allow_chars": " \"'\\$`%",
+      "deny": [
+        "DATABASE_*", "DIRECT_URL", "UI_USERNAME", "UI_PASSWORD", "LITELLM_MASTER_KEY", "LITELLM_SALT_KEY",
+        "LITELLM_MIGRATE_FROM_MASTER_KEY", "LITELLM_UI_PASSWORD", "LITELLM_BIND", "LITELLM_PORT",
+        "STORE_MODEL_IN_DB", "DISABLE_SCHEMA_UPDATE", "LITELLM_MODE", "LITELLM_LOCAL_MODEL_COST_MAP",
+        "LITELLM_NON_ROOT", "ROOT_REDIRECT_URL", "FORWARDED_ALLOW_IPS", "DOCS_URL", "REDOC_URL", "OPENAPI_URL",
+        "NO_DOCS", "NO_REDOC", "NO_OPENAPI", "WOOW_*", "CHATGPT_*", "PYTHON*", "PRISMA_*", "SERVER_ROOT_PATH",
+        "SERVER_ROOT_PATHS", "LITELLM_UI_PATH", "PORT", "HOST", "NUM_WORKERS", "CONFIG_FILE_PATH",
+        "WORKER_CONFIG", "SSL_KEYFILE_PATH", "SSL_CERTFILE_PATH", "LITELLM_DISABLE_LOGIN_RATE_LIMIT",
+        "MAX_REQUESTS_BEFORE_RESTART", "MAX_REQUESTS_BEFORE_RESTART_JITTER", "PROMETHEUS_METRICS_PORT",
+        "LITELLM_PGBOUNCER_*", "LITELLM_DANGEROUSLY_*", "LITELLM_CONFIG_BUCKET_*", "GRANIAN_*"
+      ],
+      "apply": "runtime",
+      "restart": ["litellm.service"]
+    }
+  ]
+}

@@ -149,7 +149,8 @@ example). `--no-pull` refuses to pull. `--no-start` installs the files and stops
 ```
 ~/.config/containers/systemd/   litellm.container  litellm-postgres.container
                                 litellm.network    litellm-pgdata.volume
-~/.config/litellm/              litellm.env (0600)  config.yaml (0644)
+~/.config/litellm/              litellm.env (0600)  config.yaml (0644, rendered)
+                                litellm-extra.env (0600, custom variables)  package-dir (0600)
 ~/.local/state/woow-quadlet/litellm/   manifest, pending-restart, secrets, rollback/
 ~/backups/litellm/<timestamp>/  backups (0700, files 0600)
 ```
@@ -238,7 +239,7 @@ Python, not curl).
 | Restart the proxy | `systemctl --user restart litellm.service` |
 | Stop (keeps data) | `systemctl --user stop litellm.service litellm-postgres.service` |
 | Start again | `systemctl --user start litellm.service` (pulls Postgres up first) |
-| Change a setting | edit `~/.config/litellm/litellm.env`, then `scripts/install.sh` |
+| Change a setting | edit `~/.config/litellm/litellm.env`, then `scripts/install.sh`; or the Cockpit settings page (README, Settings) |
 | Change the model list | edit `config/config.yaml`, then `scripts/install.sh` |
 | Upgrade | `git pull && scripts/upgrade.sh` |
 | Backup / restore | `scripts/backup.sh` / `scripts/restore.sh <dir>` |

@@ -1,7 +1,12 @@
-# Variables scripts/install.sh may substitute into quadlet/* (D2: rendered at install time).
-# Values come from ~/.config/litellm/litellm.env; a token that is not listed here, or
-# listed but unset, stops the install before anything is written.
+# Variables scripts/install.sh may substitute into quadlet/* and config/config.yaml (D2: rendered
+# at install time). Values come from ~/.config/litellm/litellm.env, or are computed from it by
+# scripts/render-args.sh; a token that is not listed here, or listed but unset, stops the install
+# before anything is written.
 LITELLM_BIND
 LITELLM_PORT
 LITELLM_LOG
 LITELLM_UI_USERNAME
+LITELLM_UI_SESSION_DURATION
+LITELLM_SPEND_LOGS_RETENTION
+LITELLM_PASSWORD_BREACH_CHECK
+LITELLM_DOCS_ENV

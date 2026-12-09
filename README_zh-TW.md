@@ -24,6 +24,22 @@ tests/smoke.sh
 
 每日備份計時器在 UTC 19:00 執行 `scripts/backup.sh --daily`，保留七份每日備份；手動備份與升級前備份不會被這個保留規則刪除。備份包含 salt key，請另存於主機之外。
 
+## 設定
+
+主機設定存在 `~/.config/litellm/litellm.env`（0600）。可以直接編輯後重跑 `scripts/install.sh`，或在 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」修改：頁面執行本套件的 `scripts/settings.py`（應用設定協定 v2），項目定義在 `config/settings.json`；`install.sh` 每次執行都會把套件目錄記在 `~/.config/litellm/package-dir`，頁面靠它找到套件。
+
+| 設定 | env 鍵 | 預設 | 生效方式 |
+|---|---|---|---|
+| 後台帳號 | `LITELLM_UI_USERNAME` | `admin` | 重跑安裝程式；所有後台登入會被登出 |
+| 後台登入有效時間 | `LITELLM_UI_SESSION_DURATION` | `24h`（1h–24h） | 重跑安裝程式；之後的登入才適用 |
+| 記錄等級 | `LITELLM_LOG` | `INFO` | 重跑安裝程式 |
+| 用量明細保留天數 | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | 重跑安裝程式（寫進 `config.yaml`） |
+| 檢查密碼是否外洩 | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | 重跑安裝程式（寫進 `config.yaml`） |
+| API 說明頁（/docs） | `LITELLM_API_DOCS` | `true` | 重跑安裝程式；關閉時 /docs、/redoc、/openapi.json 回 404 |
+| 自訂環境變數 | `~/.config/litellm/litellm-extra.env` | 空 | 重新啟動 LiteLLM |
+
+設定頁以 `scripts/install.sh --no-pull` 套用（不建置、不拉取映像），和平常執行安裝程式一樣會重新啟動 LiteLLM（停止中的會被啟動），約一分鐘無法使用。只改自訂環境變數時只重新啟動正在執行的 LiteLLM，停止中的下次啟動才套用。自訂環境變數不能覆寫套件管理的變數（資料庫、金鑰、後台帳號、API 說明頁、`WOOW_`、`PRISMA_` 等），也請勿放金鑰。連接埠、綁定位址與 CPU／記憶體上限不在設定頁；master key 與後台密碼用 `scripts/rotate-secrets.sh` 更換（salt key 永不更換）；模型、供應商金鑰與 ChatGPT 訂閱在 LiteLLM 後台（`/ui`、`/woow/chatgpt`）設定。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 升級與資料保護
 
 ```bash

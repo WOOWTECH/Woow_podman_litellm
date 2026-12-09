@@ -13,6 +13,7 @@
 #   secrets.env                     salt, master key and UI password, plain text
 #   salt.fingerprint                truncated sha256 of the salt key (not the key)
 #   litellm.env, config.yaml        copies of the host settings and the model list
+#   litellm-extra.env               copy of the custom environment variables (settings page)
 #
 # THE DUMP IS USELESS WITHOUT LITELLM_SALT_KEY: every stored provider credential in it is
 # ciphertext. Copy the whole directory (or at least secrets.env) OFF this host.
@@ -75,6 +76,9 @@ secret() { podman secret inspect --showsecret --format '{{.SecretData}}' "$1" 2>
   fi
 )
 if [[ -f $ENV_FILE ]]; then install -m 600 -- "$ENV_FILE" "$out/${ENV_FILE##*/}"; fi
+if [[ -f $HOME/.config/$APP/$APP-extra.env ]]; then
+  install -m 600 -- "$HOME/.config/$APP/$APP-extra.env" "$out/$APP-extra.env"
+fi
 if [[ -f $HOME/.config/$APP/config.yaml ]]; then install -m 600 -- "$HOME/.config/$APP/config.yaml" "$out/config.yaml"; fi
 
 if ((secrets)); then
