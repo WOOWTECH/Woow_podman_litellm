@@ -5,6 +5,7 @@
 ## 1.104.0-0.3.16（2026-12-09，套件更新：應用設定頁，映像不變）
 
 - 支援 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」（應用設定協定 v2，引擎 2.0.1，三平台設定對齊）：新增 `scripts/settings.py`、`scripts/lib/woow_app_settings.py`（與 Woow_cockpit `app-settings/` 逐位元相同）與 `config/settings.json`。
+- 設定引擎更新為 2.0.2（與 Woow_cockpit `app-settings/` 逐位元相同，測試釘住新的 SHA-256）：超過 2^53 的數字直接拒絕，不會再讓設定頁讀取失敗；podman 出錯時密碼欄顯示「無法確認」（`secret-unknown`），不再當成未設定，清除時也會拒絕；套用前先檢查整個請求與每個要改寫的 env 檔，之後的步驟失敗時逐項說明哪些已保存（`partial`），已保存的部分按「重新套用」即可生效；「重新套用」會再問一次原本要確認的事（`{"confirm": true}`）。測試用的假 podman 對不存在的 secret 改用 podman 自己的「no such secret」訊息回答。
 - 可在設定頁變更（標題與說明和 HA 外掛、PaaS 一致）：
   - 後台帳號（`LITELLM_UI_USERNAME`）、記錄等級（`LITELLM_LOG`）：原本就有，現在也能在設定頁改。
   - 後台登入有效時間（新，`LITELLM_UI_SESSION_DURATION`，1h–24h，預設 24h＝LiteLLM 原本的值）。

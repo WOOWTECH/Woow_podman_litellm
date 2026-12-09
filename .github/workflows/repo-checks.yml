@@ -55,7 +55,7 @@ jobs:
           grep -qx 'model_list: \[\]' config/config.yaml
           python3 tests/verify-sources.py
 
-      - name: App settings contract (Cockpit settings page; engine 2.0.1, config/settings.json)
+      - name: App settings contract (Cockpit settings page; engine 2.0.2, config/settings.json)
         run: bash tests/app-settings.sh
 
       - name: no cloudflared anywhere
