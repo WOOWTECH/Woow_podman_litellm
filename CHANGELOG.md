@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Settings engine 2.0.4 candidate: refuse settings, actions and retries when systemd state cannot be confirmed, before writing settings or starting a job; pinned by SHA-256.
+
 - Settings engine 2.0.3 candidate (Woow_cockpit commit `07c1731e0087e78274d846d540e377fc8159e379`): bound replay checks the observed run ID under the settings lock; new run IDs include random entropy. Legacy unbound replay remains available to old clients.
 
 ## 1.104.0-0.3.16（2026-12-09，套件更新：應用設定頁，映像不變）

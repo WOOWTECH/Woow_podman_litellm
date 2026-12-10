@@ -4,7 +4,7 @@
 # throw-away home directory. systemctl, systemd-run and podman are PATH shims: nothing here touches the real systemd,
 # Podman, the installed app or the owner's home directory. Needs bash, python3 (3.8+) and sha256sum only.
 #
-#   - scripts/lib/woow_app_settings.py is the pinned engine 2.0.3 candidate byte for byte, scripts/settings.py the unchanged
+#   - scripts/lib/woow_app_settings.py is the pinned engine 2.0.4 candidate byte for byte, scripts/settings.py the unchanged
 #     stub (Woow_cockpit app-settings/VERSIONS);
 #   - config/settings.json passes the engine's validation: get on a fresh home whose env file is the example, every
 #     field reads back its default without a "problem", secrets only as {"set": false};
@@ -17,13 +17,13 @@ set -euo pipefail
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd "$REPO"
 
-# Woow_cockpit app-settings/VERSIONS, engine 2.0.3. Upgrading the engine = copy both files again and change both lines.
-ENGINE_SHA256=73664353794aa6557ec30abebe8d8fbcf9ce0d433766764e5d528d73a512aebe
+# Woow_cockpit app-settings/VERSIONS, engine 2.0.4. Upgrading the engine = copy both files again and change both lines.
+ENGINE_SHA256=496c0dfbe182d2e13b663d3f78d11ef37b161eb131ac05338e9551f75a1d16b5
 STUB_SHA256=5c7bd0a37490c10aa7caccb4b031130f44470ad69c2fc964aa977aef7e020ee7
 printf '%s  %s\n' "$ENGINE_SHA256" scripts/lib/woow_app_settings.py "$STUB_SHA256" scripts/settings.py |
   sha256sum -c --quiet -
-grep -qx "ENGINE_VERSION = '2.0.3'" scripts/lib/woow_app_settings.py
-echo 'app-settings: ok: engine 2.0.3 and scripts/settings.py match the pinned candidate engine and stub'
+grep -qx "ENGINE_VERSION = '2.0.4'" scripts/lib/woow_app_settings.py
+echo 'app-settings: ok: engine 2.0.4 and scripts/settings.py match the pinned candidate engine and stub'
 
 python3 -I - "$REPO" <<'PY'
 import json
@@ -85,6 +85,14 @@ if tool == 'systemctl':
     if words[0] == 'is-active':
         sys.exit(0 if words[-1] in state.get('active', []) else 3)
     if words[0] == 'show':
+        if '--property=LoadState' in words and '--property=ActiveState' in words:
+            if state.get('show_exit'):
+                sys.exit(state['show_exit'])
+            unit = words[1]
+            active = unit in state.get('active', [])
+            print('LoadState=' + ('loaded' if active else 'not-found'))
+            print('ActiveState=' + ('active' if active else 'inactive'))
+            sys.exit(0)
         prop = next(word.split('=', 1)[1] for word in words if word.startswith('--property='))
         if prop == 'LoadState':
             print('loaded' if words[-1] in state.get('loaded', []) else 'not-found')
@@ -204,7 +212,7 @@ try:
     # get on a fresh home: the manifest passes the engine's checks and every field reads its default.
     code, answer, _ = settings('get')
     check(code == 0 and answer.get('ok') is True, f'get failed: {answer}')
-    check(answer['schema'] == 2 and answer['engine'] == '2.0.3' and answer['app'] == APP, f'get header: {answer}')
+    check(answer['schema'] == 2 and answer['engine'] == '2.0.4' and answer['app'] == APP, f'get header: {answer}')
     check(answer['installed'] is True, 'get: not installed although the quadlet-lib manifest exists')
     check([field['key'] for field in answer['fields']] == FIELDS, f'fields: {[f["key"] for f in answer["fields"]]}')
     check([action['id'] for action in answer['actions']] == ACTIONS, f'actions: {answer["actions"]}')
