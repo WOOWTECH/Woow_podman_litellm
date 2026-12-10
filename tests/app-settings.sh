@@ -4,7 +4,7 @@
 # throw-away home directory. systemctl, systemd-run and podman are PATH shims: nothing here touches the real systemd,
 # Podman, the installed app or the owner's home directory. Needs bash, python3 (3.8+) and sha256sum only.
 #
-#   - scripts/lib/woow_app_settings.py is the released engine 2.0.2 byte for byte, scripts/settings.py the unchanged
+#   - scripts/lib/woow_app_settings.py is the pinned engine 2.0.3 candidate byte for byte, scripts/settings.py the unchanged
 #     stub (Woow_cockpit app-settings/VERSIONS);
 #   - config/settings.json passes the engine's validation: get on a fresh home whose env file is the example, every
 #     field reads back its default without a "problem", secrets only as {"set": false};
@@ -17,13 +17,13 @@ set -euo pipefail
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd "$REPO"
 
-# Woow_cockpit app-settings/VERSIONS, engine 2.0.2. Upgrading the engine = copy both files again and change both lines.
-ENGINE_SHA256=49c82a84629b1a7680e39255a2cf834c35451d9f8f536c2e1964fefe59ce376d
+# Woow_cockpit app-settings/VERSIONS, engine 2.0.3. Upgrading the engine = copy both files again and change both lines.
+ENGINE_SHA256=73664353794aa6557ec30abebe8d8fbcf9ce0d433766764e5d528d73a512aebe
 STUB_SHA256=5c7bd0a37490c10aa7caccb4b031130f44470ad69c2fc964aa977aef7e020ee7
 printf '%s  %s\n' "$ENGINE_SHA256" scripts/lib/woow_app_settings.py "$STUB_SHA256" scripts/settings.py |
   sha256sum -c --quiet -
-grep -qx "ENGINE_VERSION = '2.0.2'" scripts/lib/woow_app_settings.py
-echo 'app-settings: ok: engine 2.0.2 and scripts/settings.py are the released files'
+grep -qx "ENGINE_VERSION = '2.0.3'" scripts/lib/woow_app_settings.py
+echo 'app-settings: ok: engine 2.0.3 and scripts/settings.py match the pinned candidate engine and stub'
 
 python3 -I - "$REPO" <<'PY'
 import json
@@ -204,7 +204,7 @@ try:
     # get on a fresh home: the manifest passes the engine's checks and every field reads its default.
     code, answer, _ = settings('get')
     check(code == 0 and answer.get('ok') is True, f'get failed: {answer}')
-    check(answer['schema'] == 2 and answer['engine'] == '2.0.2' and answer['app'] == APP, f'get header: {answer}')
+    check(answer['schema'] == 2 and answer['engine'] == '2.0.3' and answer['app'] == APP, f'get header: {answer}')
     check(answer['installed'] is True, 'get: not installed although the quadlet-lib manifest exists')
     check([field['key'] for field in answer['fields']] == FIELDS, f'fields: {[f["key"] for f in answer["fields"]]}')
     check([action['id'] for action in answer['actions']] == ACTIONS, f'actions: {answer["actions"]}')

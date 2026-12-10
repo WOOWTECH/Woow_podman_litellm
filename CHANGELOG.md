@@ -2,6 +2,10 @@
 
 本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。只改套件、不換映像的更新以日期區分。
 
+## Unreleased
+
+- Settings engine 2.0.3 candidate (Woow_cockpit commit `07c1731e0087e78274d846d540e377fc8159e379`): bound replay checks the observed run ID under the settings lock; new run IDs include random entropy. Legacy unbound replay remains available to old clients.
+
 ## 1.104.0-0.3.16（2026-12-09，套件更新：應用設定頁，映像不變）
 
 - 支援 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」（應用設定協定 v2，引擎 2.0.1，三平台設定對齊）：新增 `scripts/settings.py`、`scripts/lib/woow_app_settings.py`（與 Woow_cockpit `app-settings/` 逐位元相同）與 `config/settings.json`。
