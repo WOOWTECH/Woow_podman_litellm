@@ -45,7 +45,7 @@ import time
 import unicodedata
 from urllib.parse import urlsplit
 
-ENGINE_VERSION = '2.0.4'
+ENGINE_VERSION = '2.0.5'
 PROTOCOL = 2
 MAX_INPUT = 64 * 1024
 MAX_MANIFEST = 256 * 1024
@@ -79,7 +79,7 @@ FIELD_BY_TYPE = {
     'number': ('min', 'max', 'step', 'integer', 'placeholder'),
     'url': ('maxlength', 'schemes', 'allow_chars', 'placeholder', 'companions'),
     'email': ('maxlength', 'placeholder', 'companions'),
-    'env_list': ('max_items', 'maxlength', 'deny', 'allow_chars'),
+    'env_list': ('max_items', 'maxlength', 'deny', 'allow_chars', 'hocon_prefix'),
 }
 FIELD_KEYS = FIELD_COMMON + tuple(sorted({key for keys in FIELD_BY_TYPE.values() for key in keys}))
 ACTION_KEYS = ('id', 'label', 'description', 'confirm', 'group', 'argv', 'restart', 'timeout', 'available_when')
@@ -94,6 +94,9 @@ APP_ID = re.compile(r'[a-z0-9][a-z0-9-]{0,47}\Z')
 QUADLET_APP = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z')
 FIELD_KEY = re.compile(r'[a-z][a-z0-9_]{0,63}\Z')
 ACTION_ID = re.compile(r'[a-z0-9][a-z0-9-]{0,47}\Z')
+# An env name: what systemd's EnvironmentFile= keeps (env_name_is_valid(): ASCII letters, digits and "_", not starting
+# with a digit), at most 128 characters. podman --env-file and quadlet-lib read the same names. Anything else ("-", ".",
+# "=", blanks inside, other letters) is refused, never passed on.
 ENV_KEY = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,127}\Z')
 ENV_LINE = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=(.*)\Z', re.S)
 # A value the manifest itself writes into an env file (boolean words, companions): plain tokens only.
@@ -103,6 +106,10 @@ UNIT_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,190}\.service\Z')
 PENDING_UNIT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:@-]{0,200}\Z')
 PATH_PART = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\Z')
 DENY_PATTERN = re.compile(r'[A-Za-z0-9_*?]{1,128}\Z')
+# The env name prefix under which an app reads HOCON config overrides (hocon_prefix of an env_list: the prefix the app
+# gives hocon as HOCON_ENV_OVERRIDE_PREFIX): upper case, single underscores, ending with one.
+HOCON_PREFIX = re.compile(r'(?=.{2,32}\Z)[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_\Z')
+WILDCARDS = frozenset('*?')
 VERSION_TEXT = re.compile(r'[A-Za-z0-9][A-Za-z0-9.+_~:-]{0,63}\Z')
 CHANGELOG_HEADING = re.compile(r'#{1,3}\s+\[?v?([0-9][A-Za-z0-9.+_~-]{0,62})')
 EMAIL = re.compile(r"[A-Za-z0-9.!#&*+/=?^_{|}~-]{1,64}@(?=.{1,253}\Z)"
@@ -591,6 +598,8 @@ def _field(raw, where, manifest):
         for index, pattern in enumerate(deny):
             _text(pattern, f'{where}.deny[{index}]', 128, DENY_PATTERN)
         field['deny'] = list(deny)
+        if 'hocon_prefix' in raw:  # optional; absent = names are not read as HOCON paths (engine 2.0.4 manifests)
+            field['hocon_prefix'] = _text(raw['hocon_prefix'], f'{where}.hocon_prefix', 32, HOCON_PREFIX)
         if 'default' in raw and raw['default'] != []:
             _bad(f'{where}.default', 'env_list 的預設值只能是 []')
     if 'companions' in raw:
@@ -737,13 +746,115 @@ def normalize(field, value, *, reserved, outside):
     return value
 
 
+def env_parts(name, prefix=''):
+    """(head, parts) of an env name or a deny pattern as an app that maps env names to config paths reads it: upper
+    case, split at "__", the empty parts dropped. With a prefix (an env_list's hocon_prefix) that the name starts with,
+    head is that prefix and only the rest is split, as HOCON does; otherwise head is '' and the whole name is split.
+    APP___log____level__ with prefix APP_ -> ('APP_', ('LOG', 'LEVEL')), the path log.level."""
+    text = name.upper()
+    head = prefix if prefix and text.startswith(prefix) else ''
+    return head, tuple(part for part in text[len(head):].split('__') if part)
+
+
+def env_canonical(name, prefix=''):
+    """The canonical form of an env name or deny pattern: env_parts() joined again. Two names with the same canonical
+    form are the same setting for an app that ignores case and reads "__" as a path separator."""
+    head, parts = env_parts(name, prefix)
+    return head + '__'.join(parts)
+
+
+def _glob(pattern):
+    return re.compile(fnmatch.translate(pattern)).match  # what fnmatch.fnmatchcase() compiles
+
+
+class EnvNames:
+    """The names one env_list field may not set in one apply: its deny patterns and ENGINE_DENY (fnmatch), the env keys
+    of the manifest (reserved) and the keys outside the managed blocks of its env file (outside).
+
+    Engine 2.0.4 compared a name only as typed. 2.0.5 also compares canonical forms (env_canonical): a name whose case
+    or "__" runs differ from a protected name is the same setting for apps that read names that way. hocon 0.44.0, for
+    one, reads every name with the app's override prefix as a config path (hocon_tconf:env_name_to_path/2: after the
+    case-sensitive prefix the name is lower-cased, split at "__" and the empty parts are dropped), so APP_a____b__ and
+    APP_A__B name one setting. With hocon_prefix (opt-in) a name with that prefix is compared as a HOCON path: the part
+    right after the prefix may start with empty parts, X and X__ are the same path, and a name may not set a parent of
+    a protected path either (a HOCON value can be a whole object). Comparisons only add refusals to those of 2.0.4.
+
+    What a HOCON path protects (hocon_prefix only):
+    - a taken name (a value the package writes): that path, every parent of it and every part of it (APP_LOG__LEVEL
+      taken: APP_LOG and APP_LOG__LEVEL__X are refused too);
+    - a deny pattern: what it matches, plus its parts before the first part with a wildcard and every parent of those.
+      An exact pattern (no wildcard) protects that path and its parents only, not the paths below it: APP_A stops an
+      object value for a as a whole but leaves APP_A__X settable. A pattern protects a subtree only through its
+      wildcard: APP_A__B__* protects a.b, everything below it and its parents.
+    A wildcard that stands for a "__" separator or for a whole part between two separators (APP_A__*__B, APP_?__B)
+    matches as typed only: another spelling of the same path (APP_A__B) does not match it."""
+
+    def __init__(self, field, reserved, outside):
+        self.prefix = field.get('hocon_prefix', '')
+        self.taken = frozenset(reserved) | frozenset(outside)
+        patterns = tuple(field['deny']) + ENGINE_DENY
+        self.listed = [_glob(pattern) for pattern in patterns]
+        self.same = {env_canonical(name, self.prefix) for name in self.taken}
+        self.forms = [(_glob(pattern.upper()), _glob(env_canonical(pattern, self.prefix))) for pattern in patterns]
+        # HOCON paths (prefix only): the paths of the taken names (a name may set none of them, no parent and no part
+        # of one), and the paths a deny pattern names before its first wildcard with their parents (a name may set
+        # none of them; what lies below is the pattern's to match).
+        self.values, self.parents = set(), set()
+        for name in self.taken if self.prefix else ():
+            parts = self.hocon(name)
+            if parts is not None:
+                self.values.add(parts)
+        for pattern in patterns if self.prefix else ():
+            parts = self.hocon(pattern)
+            if parts is None:
+                continue
+            literal = []
+            for part in parts:
+                if WILDCARDS & set(part):
+                    break
+                literal.append(part)
+            self.parents.update(tuple(literal[:size]) for size in range(1, len(literal) + 1))
+
+    def hocon(self, name):
+        """The HOCON path parts of a name with the prefix, or None."""
+        head, parts = env_parts(name, self.prefix)
+        return parts if head and parts else None
+
+    def identity(self, name):
+        """What two entries of one list may not share: the name, or its canonical form when it is a HOCON path."""
+        return env_canonical(name, self.prefix) if self.hocon(name) else name
+
+    def refusal(self, name):
+        """None when the list may set `name`; else why not: 'listed' (as engine 2.0.4: the name as typed), 'same' (the
+        same setting with another case or other underscores) or 'path' (a parent of a protected path, or a part of a
+        taken one)."""
+        if name in self.taken or any(match(name) for match in self.listed):
+            return 'listed'
+        upper, canonical, path = name.upper(), env_canonical(name, self.prefix), self.hocon(name)
+        candidates = (canonical, canonical + '__') if path else (canonical,)  # HOCON: X__ is the path X
+        if canonical in self.same or any(folded(upper) or any(map(fixed, candidates)) for folded, fixed in self.forms):
+            return 'same'
+        if path and (path in self.parents or
+                     any(path[:len(other)] == other or other[:len(path)] == path for other in self.values)):
+            return 'path'
+        return None
+
+
+ENV_REFUSALS = {
+    'listed': '環境變數 {name} 由套件或其他設定項目管理，不能在這裡設定。',
+    'same': '環境變數 {name} 和由套件或其他設定項目管理的變數是同一個設定（大小寫或連續底線的數量不同也算），不能在這裡設定。',
+    'path': '環境變數 {name} 會改到由套件或其他設定項目管理的設定（它的上層或下層設定），不能在這裡設定。',
+}
+
+
 def normalize_env_list(field, value, reserved, outside):
     key = field['key']
     if not isinstance(value, list):
         raise Refusal('type', f'{label(field)}必須是 [{{"name", "value"}}…] 陣列。', key)
     if len(value) > field['max_items']:
         raise Refusal('env-too-many', f'{label(field)}最多 {field["max_items"]} 筆。', key)
-    entries, seen = [], set()
+    names = EnvNames(field, reserved, outside)
+    entries, seen = [], {}
     for item in value:
         if not isinstance(item, dict) or set(item) != {'name', 'value'} or not isinstance(item['name'], str) \
                 or not isinstance(item['value'], str):
@@ -751,15 +862,18 @@ def normalize_env_list(field, value, reserved, outside):
         name, text = item['name'].strip(), item['value'].strip()
         if not ENV_KEY.fullmatch(name):
             raise Refusal('env-name', '環境變數名稱只能使用英文字母、數字與底線，不能以數字開頭（最多 128 字）。', key)
-        if name in seen:
-            raise Refusal('env-duplicate', f'環境變數 {name} 重複了。', key)
-        if name in reserved or name in outside or \
-                any(fnmatch.fnmatchcase(name, pattern) for pattern in tuple(field['deny']) + ENGINE_DENY):
-            raise Refusal('env-reserved', f'環境變數 {name} 由套件或其他設定項目管理，不能在這裡設定。', key)
+        identity = names.identity(name)
+        if identity in seen:
+            first = seen[identity]
+            raise Refusal('env-duplicate', f'環境變數 {name} 重複了。' if first == name else
+                          f'環境變數 {name} 和 {first} 是同一個設定，只能留一筆。', key)
+        reason = names.refusal(name)
+        if reason:
+            raise Refusal('env-reserved', ENV_REFUSALS[reason].format(name=name), key)
         if len(text) > field['maxlength']:
             raise Refusal('too-long', f'環境變數 {name} 的值最多 {field["maxlength"]} 個字元。', key)
         check_chars(field, text, what=f'環境變數 {name} 的值')
-        seen.add(name)
+        seen[identity] = name
         entries.append({'name': name, 'value': text})
     return entries
 
