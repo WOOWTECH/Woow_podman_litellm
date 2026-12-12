@@ -16,7 +16,12 @@
 #   --yes             accepted for symmetry with the other scripts (nothing to confirm)
 #
 # Per-host values live in ~/.config/litellm/litellm.env (0600), created from
-# config/litellm.env.example on the first run. Keys become podman secrets:
+# config/litellm.env.example on the first run; scripts/render-args.sh checks them and computes
+# the rendered values of quadlet/litellm.container and config/config.yaml. The settings page
+# (Cockpit, scripts/settings.py + config/settings.json) edits the same file and re-runs this
+# script with --no-pull. Every real run records this checkout in ~/.config/litellm/package-dir
+# for that page and creates ~/.config/litellm/litellm-extra.env (0600, the page's custom
+# environment variables, read by the container) when it is missing. Keys become podman secrets:
 #   litellm-postgres-password   random; Postgres reads it as a file (POSTGRES_PASSWORD_FILE)
 #   litellm-database-url        derived from the password on every run
 #   litellm-master-key          generated once (sk-...), or imported from LITELLM_MASTER_KEY
@@ -27,10 +32,13 @@ set -euo pipefail
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 # shellcheck source=lib/quadlet-lib.sh
 . "$REPO/scripts/lib/quadlet-lib.sh"
+# shellcheck source=render-args.sh
+. "$REPO/scripts/render-args.sh"
 
 # ---- per-repo settings -----------------------------------------------------------------
 APP=litellm
 ENV_FILE=$HOME/.config/$APP/$APP.env
+EXTRA_ENV=$HOME/.config/$APP/$APP-extra.env
 EXAMPLE=$REPO/config/$APP.env.example
 PODMAN_MIN=4.9
 PG_CONTAINER=litellm-postgres
@@ -98,7 +106,14 @@ for kv in "${sets[@]}"; do
 done
 if ! grep -q '^LITELLM_UI_USERNAME=' "$envsrc"; then setenv LITELLM_UI_USERNAME admin; fi
 if ! grep -q '^LITELLM_UI_PASSWORD=' "$envsrc"; then setenv LITELLM_UI_PASSWORD ''; fi
+# Settings added later: an older env file gets the value that keeps its earlier behaviour.
+while IFS= read -r kv; do
+  grep -q "^${kv%%=*}=" "$envsrc" || setenv "${kv%%=*}" "${kv#*=}"
+done < <(litellm_setting_defaults)
 ql_env_load "$envsrc"
+# Checks and computes the rendered values (it dies on a bad one, before anything is written).
+RENDER_ARGS=()
+render_args "$envsrc"
 
 BIND=$(ql_env_get LITELLM_BIND)
 PORT=$(ql_env_get LITELLM_PORT)
@@ -156,10 +171,10 @@ fi
 # "error|failed" and failed on valid units about 2 runs in 3.
 mkdir -p "$WORK/src" "$WORK/out/config"
 cp -p "$REPO"/quadlet/*.container "$REPO"/quadlet/*.volume "$REPO"/quadlet/*.network "$WORK/src/"
-ql_render "$WORK/src" "$envsrc" "$REPO/quadlet/render-vars" "$WORK/out"
+ql_render "$WORK/src" "$envsrc" "$REPO/quadlet/render-vars" "$WORK/out" "${RENDER_ARGS[@]}"
 cp -p "$REPO/quadlet/litellm-backup.timer" "$WORK/out/"
 printf '[Unit]\nDescription=Backup LiteLLM PostgreSQL\nRequires=litellm-postgres.service\nAfter=litellm-postgres.service\n[Service]\nType=oneshot\nExecStart=%s/scripts/backup.sh --daily\n' "$REPO" >"$WORK/out/litellm-backup.service"
-install -m 644 -- "$REPO/config/config.yaml" "$WORK/out/config/config.yaml"
+render_config "$envsrc" "$WORK/out/config"
 ql_dryrun "$WORK/out" --verify --ref-dir "$QDIR" || ql_die "the rendered units failed the dry-run; nothing was installed"
 for f in "$WORK/out"/*; do
   u=$(ql_unit_for "$f")
@@ -170,6 +185,15 @@ done
 if [[ $DRY != 1 ]] && ! cmp -s -- "$envsrc" "$ENV_FILE"; then
   install -m 600 -- "$envsrc" "$ENV_FILE" || ql_die "cannot update $ENV_FILE"
   ql_info "saved the new settings in $ENV_FILE"
+fi
+if [[ $DRY != 1 ]]; then
+  # The container reads EXTRA_ENV (EnvironmentFile=), and podman refuses to start without it.
+  [[ ! -L $EXTRA_ENV ]] || ql_die "$EXTRA_ENV is a symbolic link; replace it with a regular file"
+  if [[ ! -e $EXTRA_ENV ]]; then
+    (umask 077 && : >"$EXTRA_ENV") || ql_die "cannot create $EXTRA_ENV"
+    ql_info "created $EXTRA_ENV (custom environment variables of the settings page; empty)"
+  fi
+  chmod 600 -- "$EXTRA_ENV" || ql_die "cannot chmod 600 $EXTRA_ENV"
 fi
 
 # ---- 5. images and secrets, before any unit changes (a pull never runs inside a start timeout)
@@ -249,6 +273,10 @@ if [[ $DRY == 1 ]]; then
   ql_info "dry-run complete; nothing was changed"
   exit 0
 fi
+# The settings page (Cockpit) finds this checkout through package-dir, once its units are in place.
+{ (umask 077 && printf '%s\n' "$REPO" >"$HOME/.config/$APP/package-dir.tmp") \
+  && mv -f -- "$HOME/.config/$APP/package-dir.tmp" "$HOME/.config/$APP/package-dir"; } \
+  || ql_die "cannot write $HOME/.config/$APP/package-dir"
 if grep -qx 'config/config.yaml' <<<"$changed"; then restart_ll=1; fi
 ((restart_ll == 0)) || ql_mark_changed "$APP" "$LL_UNIT"
 if ! podman network exists litellm-net >/dev/null 2>&1; then ql_mark_changed "$APP" litellm-network.service; fi
@@ -281,6 +309,6 @@ LiteLLM is installed and healthy.
   Salt key     never rotated; scripts/backup.sh writes it to secrets.env: keep a copy OFF this host
   Keys         you may now blank LITELLM_*_KEY in $ENV_FILE (the secrets stay)
   Logs         journalctl --user -u $LL_UNIT -u $PG_UNIT -f
-  Settings     $ENV_FILE (edit, then re-run $0)
+  Settings     $ENV_FILE (edit, then re-run $0), or the Cockpit settings page
 
 EOF

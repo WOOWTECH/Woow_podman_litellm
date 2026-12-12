@@ -13,7 +13,8 @@
 #                                          those are never removed here
 #   scripts/uninstall.sh --dry-run         report what would be removed
 #
-# Never deleted here: ~/.config/litellm/litellm.env (delete it yourself after --purge).
+# Never deleted here: ~/.config/litellm/litellm.env and litellm-extra.env (delete them yourself
+# after --purge), and package-dir (the settings page's pointer to this checkout).
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)

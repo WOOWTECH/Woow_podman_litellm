@@ -33,6 +33,58 @@ while IFS= read -r img; do
   if [[ $img =~ :[0-9]+\.[0-9]+(\.[0-9]+)?(-[A-Za-z0-9.]+)?(@sha256:[a-f0-9]{64})?$ ]]; then local_ok "pinned $img"; else local_fail "not pinned: $img"; fi
 done < <(sed -n 's/^Image=//p' "$REPO"/quadlet/*.container)
 
+# The settings page (config/settings.json) stores values that scripts/render-args.sh renders. The
+# variants above went through it exactly like install.sh: check the unit got them, and render
+# config/config.yaml (which tests/dryrun.sh does not render) for every env file as well.
+rendered_has() { # rendered_has <variant> <line>...: its rendered litellm.container has every line
+  local variant=$1 line
+  shift
+  for line in "$@"; do
+    if grep -qxF -- "$line" "$WORK/$variant/out/litellm.container" 2>/dev/null; then
+      local_ok "$variant renders $line"
+    else
+      local_fail "$variant does not render $line"
+    fi
+  done
+}
+rendered_has example 'Environment=DOCS_URL=/docs' 'Environment=LITELLM_UI_SESSION_DURATION=24h' \
+  'EnvironmentFile=%h/.config/litellm/litellm-extra.env'
+rendered_has fixture-lan 'Environment=DOCS_URL=/docs' 'Environment=LITELLM_UI_SESSION_DURATION=24h'
+rendered_has fixture-locked-down 'Environment=NO_DOCS=True' 'Environment=NO_REDOC=True' \
+  'Environment=NO_OPENAPI=True' 'Environment=LITELLM_UI_SESSION_DURATION=4h' 'Environment=UI_USERNAME=gw-admin'
+if grep -q '^Environment=DOCS_URL=' "$WORK/fixture-locked-down/out/litellm.container" 2>/dev/null; then
+  local_fail "fixture-locked-down still sets DOCS_URL with the API docs off"
+else
+  local_ok "fixture-locked-down sets no DOCS_URL"
+fi
+for env in "$REPO/config/litellm.env.example" "$REPO"/tests/fixtures/*.env; do
+  name=$(basename "$env")
+  out=$WORK/config-${name%%.*}
+  if (ql_env_load "$env" && render_config "$env" "$out") >"$WORK/config-render.log" 2>&1 \
+    && grep -qx 'model_list: \[\]' "$out/config.yaml" && ! grep -q '@@' "$out/config.yaml"; then
+    local_ok "config/config.yaml renders with $name"
+  else
+    local_fail "config/config.yaml does not render with $name: $(tr '\n' ' ' <"$WORK/config-render.log")"
+  fi
+done
+if grep -qx '  maximum_spend_logs_retention_period: "90d"' "$WORK/config-litellm/config.yaml" \
+  && grep -qx '  maximum_spend_logs_retention_period: "30d"' "$WORK/config-locked-down/config.yaml"; then
+  local_ok "config.yaml: the spend log retention follows the env file"
+else
+  local_fail "config.yaml: the spend log retention does not follow the env file"
+fi
+# Like the HA add-on, the breached-password key is written only to turn the check off: since
+# LiteLLM 1.103 a key in config.yaml beats the value saved in the Admin UI.
+breach_key='^[[:space:]]*password_policy_check_breached_passwords[[:space:]]*:'
+if ! grep -qE "$breach_key" "$WORK/config-litellm/config.yaml" \
+  && ! grep -qE "$breach_key" "$WORK/config-lan/config.yaml" \
+  && [[ $(grep -cE "$breach_key" "$WORK/config-locked-down/config.yaml") == 1 ]] \
+  && grep -qx '  password_policy_check_breached_passwords: false' "$WORK/config-locked-down/config.yaml"; then
+  local_ok "config.yaml: breached-password check absent when on, false when off"
+else
+  local_fail "config.yaml: the breached-password key must be absent when on and false when off"
+fi
+
 # Loopback by default; no cloudflared anywhere (the k3s tunnel token must never be reused).
 if grep -qx 'LITELLM_BIND=127.0.0.1' "$REPO/config/litellm.env.example"; then local_ok "example binds 127.0.0.1"; else local_fail "config/litellm.env.example must default to LITELLM_BIND=127.0.0.1"; fi
 if grep -rniE '^Image=.*cloudflared' "$REPO/quadlet"; then local_fail "a cloudflared container is defined"; else local_ok "no cloudflared container"; fi

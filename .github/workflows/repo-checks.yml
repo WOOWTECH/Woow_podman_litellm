@@ -55,6 +55,9 @@ jobs:
           grep -qx 'model_list: \[\]' config/config.yaml
           python3 tests/verify-sources.py
 
+      - name: App settings contract (Cockpit settings page; engine 2.0.2, config/settings.json)
+        run: bash tests/app-settings.sh
+
       - name: no cloudflared anywhere
         run: |
           set -euo pipefail
@@ -96,6 +99,8 @@ jobs:
             image/Dockerfile image/start.sh image/db_prepare.py image/plugin.lock.json \
             scripts/install.sh scripts/uninstall.sh scripts/upgrade.sh scripts/backup.sh \
             scripts/restore.sh scripts/rotate-secrets.sh scripts/lib/quadlet-lib.sh \
+            scripts/render-args.sh scripts/settings.py scripts/lib/woow_app_settings.py \
+            config/settings.json CHANGELOG.md tests/app-settings.sh \
             tests/dryrun.sh tests/smoke.sh
           do
             if [ -s "$f" ]; then echo "ok   $f"; else echo "FAIL missing or empty: $f"; fail=1; fi

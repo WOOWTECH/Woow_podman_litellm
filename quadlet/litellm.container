@@ -1,7 +1,8 @@
 # litellm: the LiteLLM OpenAI-compatible proxy (the WOOWTECH gateway itself).
 #
 # Rendered by scripts/install.sh from ~/.config/litellm/litellm.env (the double-at tokens
-# are listed in quadlet/render-vars). Edit the env file and re-run install.sh; do not edit
+# are listed in quadlet/render-vars; scripts/render-args.sh computes some of them). Edit the
+# env file (or use the settings page: scripts/settings.py) and re-run install.sh; do not edit
 # the installed copy. Published on @@LITELLM_BIND@@:@@LITELLM_PORT@@.
 #
 # Secrets are podman secrets created by install.sh; none is in this file, in the env file
@@ -36,10 +37,16 @@ Secret=litellm-postgres-password,type=env,target=DATABASE_PASSWORD
 # Encrypts every provider credential stored in Postgres. Set once, never rotated; backed
 # up by scripts/backup.sh (secrets.env). Losing it makes those credentials unreadable.
 Secret=litellm-salt-key,type=env,target=LITELLM_SALT_KEY
+# Custom environment variables of the settings page (env_vars, scripts/settings.py), mode
+# 0600; install.sh creates it empty. config/settings.json refuses every name this unit sets,
+# so nothing in it can replace a value below.
+EnvironmentFile=%h/.config/litellm/litellm-extra.env
 Environment=DATABASE_HOST=litellm-postgres
 Environment=DATABASE_NAME=litellm
 Environment=DATABASE_USERNAME=litellm
 Environment=UI_USERNAME=@@LITELLM_UI_USERNAME@@
+# How long an Admin UI sign-in lasts (LiteLLM's own default: 24h).
+Environment=LITELLM_UI_SESSION_DURATION=@@LITELLM_UI_SESSION_DURATION@@
 Environment=STORE_MODEL_IN_DB=True
 # Disables load_dotenv(): LiteLLM never auto-loads a stray local .env.
 Environment=LITELLM_MODE=PRODUCTION
@@ -65,7 +72,10 @@ Environment=WOOW_FORWARD_RETRY_AFTER=true
 Environment=WOOW_UPSTREAM_TIMEOUT_STATUS=504
 Environment=WOOW_USAGE_LIMIT_COOLDOWN_MAX_SECONDS=900
 Environment=WOOW_UNPRICED_MODEL_MODE=warn
-Environment=DOCS_URL=/docs
+# API docs (LITELLM_API_DOCS, like the PaaS chart's litellm.apiDocs): scripts/render-args.sh
+# renders the next line as DOCS_URL=/docs (Swagger UI at /docs, ReDoc at /redoc, /openapi.json)
+# or as NO_DOCS, NO_REDOC and NO_OPENAPI=True (all three answer 404). "/" goes to /ui either way.
+@@LITELLM_DOCS_ENV@@
 # Podman 4.9 does not accept uid/gid tmpfs mount options. Token files themselves
 # are created 0600 by the Woow plugin; this container runs only as uid 65534.
 PodmanArgs=--tmpfs=/run/woow-chatgpt:rw,size=64m,mode=1777

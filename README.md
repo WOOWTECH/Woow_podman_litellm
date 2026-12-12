@@ -29,11 +29,27 @@ Default binding is `127.0.0.1:4000`. Change it through `~/.config/litellm/litell
 | LiteLLM and patches | 1.104.0 digest-pinned base plus the HA 0.1.15 reviewed compatibility and security patch chain |
 | Woow plugin | PaaS 0.3.16 shared nine files, byte-checked against the lock; extra session revocation module |
 | ChatGPT subscriptions | Browser and device login, multi-account routing, DB-backed account tokens and tmpfs runtime files |
-| API and UI | `/v1`, `/ui`, `/woow/chatgpt`, `/docs`; admin authentication and HttpOnly UI cookie hardening |
-| Usage and error handling | 90-day spend log retention, no prompt/response spend logging, SSE keepalive, bounded request size, timeout and retry hints, budget and usage limit handling |
+| API and UI | `/v1`, `/ui`, `/woow/chatgpt`, `/docs` (can be turned off); admin authentication and HttpOnly UI cookie hardening |
+| Usage and error handling | 90-day spend log retention (a setting), no prompt/response spend logging, SSE keepalive, bounded request size, timeout and retry hints, budget and usage limit handling |
 | Database | PostgreSQL 17.11, one named volume for data; a systemd timer runs `scripts/backup.sh --daily` at 19:00 UTC and keeps seven daily dumps |
 
 The PaaS operator, tenant plans, Kubernetes NetworkPolicy, Cloudflare ingress, and its separate management MCP service are platform components. This single-host package exposes no ingress or MCP service automatically. The LiteLLM Admin UI can configure model providers and MCP connections supported by LiteLLM.
+
+## Settings
+
+Host settings live in `~/.config/litellm/litellm.env` (0600). Edit it and re-run `scripts/install.sh`, or use the Cockpit page Tools > Applications > LiteLLM > Settings: it runs this package's `scripts/settings.py` (app settings protocol v2) with the fields declared in `config/settings.json`. Every `install.sh` run records this checkout in `~/.config/litellm/package-dir` so the page can find it.
+
+| Setting | Env key | Default | Takes effect |
+| --- | --- | --- | --- |
+| Admin UI user | `LITELLM_UI_USERNAME` | `admin` | installer re-run; signs out every Admin UI session |
+| Admin UI session length | `LITELLM_UI_SESSION_DURATION` | `24h` (1h-24h) | installer re-run; later sign-ins |
+| Log level | `LITELLM_LOG` | `INFO` | installer re-run |
+| Spend log retention | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | installer re-run (rendered into `config.yaml`) |
+| Breached-password check | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | installer re-run; only `false` is written into `config.yaml`, on leaves LiteLLM's own setting |
+| API docs (`/docs`) | `LITELLM_API_DOCS` | `true` | installer re-run; off = `/docs`, `/redoc`, `/openapi.json` answer 404 |
+| Custom environment variables | `~/.config/litellm/litellm-extra.env` | empty | LiteLLM restart |
+
+The page applies with `scripts/install.sh --no-pull` (no image build or pull), which restarts LiteLLM, or starts it when it was stopped, like any installer run; it is unavailable for about a minute. A change of the custom variables alone only restarts a running LiteLLM: a stopped one reads them at its next start. Custom variables cannot override what the package manages (database, keys, Admin UI user, API docs, `WOOW_*`, `PRISMA_*` and more); keep keys out of them. Port, bind address and CPU/memory limits are not on the page; rotate the master key and the UI password with `scripts/rotate-secrets.sh` (the salt key is never rotated); models, provider keys and ChatGPT subscriptions stay in the LiteLLM UI (`/ui`, `/woow/chatgpt`). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Upgrade and data
 

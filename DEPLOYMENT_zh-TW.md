@@ -137,7 +137,8 @@ scripts/install.sh --port 4000                      # 另外兩個旋鈕是 --bi
 ```
 ~/.config/containers/systemd/   litellm.container  litellm-postgres.container
                                 litellm.network    litellm-pgdata.volume
-~/.config/litellm/              litellm.env（0600） config.yaml（0644）
+~/.config/litellm/              litellm.env（0600） config.yaml（0644，安裝時渲染）
+                                litellm-extra.env（0600，自訂環境變數） package-dir（0600）
 ~/.local/state/woow-quadlet/litellm/   manifest、pending-restart、secrets、rollback/
 ~/backups/litellm/<時間戳>/      備份（目錄 0700、檔案 0600）
 ```
@@ -222,7 +223,7 @@ journalctl --user -u litellm.service -u litellm-postgres.service -o short-precis
 | 重啟 proxy | `systemctl --user restart litellm.service` |
 | 停止（保留資料） | `systemctl --user stop litellm.service litellm-postgres.service` |
 | 重新啟動 | `systemctl --user start litellm.service`（會先拉起 Postgres） |
-| 改設定 | 編輯 `~/.config/litellm/litellm.env`，再執行 `scripts/install.sh` |
+| 改設定 | 編輯 `~/.config/litellm/litellm.env`，再執行 `scripts/install.sh`；或用 Cockpit 設定頁（見 README「設定」） |
 | 改模型清單 | 編輯 `config/config.yaml`，再執行 `scripts/install.sh` |
 | 升級 | `git pull && scripts/upgrade.sh` |
 | 備份／還原 | `scripts/backup.sh` / `scripts/restore.sh <目錄>` |
