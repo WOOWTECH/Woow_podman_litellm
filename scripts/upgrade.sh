@@ -2,7 +2,9 @@
 # scripts/upgrade.sh: move the gateway to the image versions this checkout pins, with an
 # automatic rollback of the units when the new version fails its smoke test.
 #
-#   git pull && scripts/upgrade.sh [--no-backup]
+# Run from a separate checkout of the new version. Keep the previous checkout
+# unchanged so Cockpit can still use it if the upgrade fails.
+#   scripts/upgrade.sh [--no-backup]
 #
 #   1. snapshot the installed unit files and the install manifest
 #   2. scripts/backup.sh: pg_dump + secrets.env, BEFORE anything changes (LiteLLM's Prisma
@@ -28,7 +30,7 @@ backup=1
 while (($#)); do
   case $1 in
     --no-backup) backup=0 ;;
-    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,18p' "$0"; exit 0 ;;
     *) ql_die "unknown option $1 (see --help)" ;;
   esac
   shift

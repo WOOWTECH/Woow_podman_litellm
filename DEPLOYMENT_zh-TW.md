@@ -225,7 +225,7 @@ journalctl --user -u litellm.service -u litellm-postgres.service -o short-precis
 | 重新啟動 | `systemctl --user start litellm.service`（會先拉起 Postgres） |
 | 改設定 | 編輯 `~/.config/litellm/litellm.env`，再執行 `scripts/install.sh`；或用 Cockpit 設定頁（見 README「設定」） |
 | 改模型清單 | 編輯 `config/config.yaml`，再執行 `scripts/install.sh` |
-| 升級 | `git pull && scripts/upgrade.sh` |
+| 升級 | 在新版目錄執行 `scripts/upgrade.sh` |
 | 備份／還原 | `scripts/backup.sh` / `scripts/restore.sh <目錄>` |
 | 輪替 | `scripts/rotate-secrets.sh --db` / `--master` |
 | 解除安裝 | `scripts/uninstall.sh`（`--purge` 才會刪資料） |
@@ -235,7 +235,11 @@ journalctl --user -u litellm.service -u litellm-postgres.service -o short-precis
 
 ### 6.1 升級
 
-兩個映像版本都以 repo 為準。修改單元中的 `Image=`（以及 README 徽章），提交，然後：
+保留原套件目錄，在另一個目錄取出已驗收的版本，再從新目錄執行升級。
+Cockpit 的 `~/.config/litellm/package-dir` 只記錄路徑。若直接更新原目錄，
+升級前就會改到該路徑下的程式，單元快照也無法還原這些檔案。
+
+成功後請核對路徑指向新目錄。安裝失敗時路徑維持原值，原先沒有這個檔案時也不會新增。
 
 ```bash
 scripts/upgrade.sh

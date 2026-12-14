@@ -19,7 +19,7 @@
 # config/litellm.env.example on the first run; scripts/render-args.sh checks them and computes
 # the rendered values of quadlet/litellm.container and config/config.yaml. The settings page
 # (Cockpit, scripts/settings.py + config/settings.json) edits the same file and re-runs this
-# script with --no-pull. Every real run records this checkout in ~/.config/litellm/package-dir
+# script with --no-pull. Success records this checkout in ~/.config/litellm/package-dir
 # for that page and creates ~/.config/litellm/litellm-extra.env (0600, the page's custom
 # environment variables, read by the container) when it is missing. Keys become podman secrets:
 #   litellm-postgres-password   random; Postgres reads it as a file (POSTGRES_PASSWORD_FILE)
@@ -78,6 +78,16 @@ rand_alnum() {
     s+=${c//[!A-Za-z0-9]/}
   done
   printf '%s' "${s:0:$1}"
+}
+
+# Publish the Cockpit checkout last. A later error would make upgrade.sh restore
+# the old units while leaving Cockpit pointed at the failed checkout.
+publish_package_dir() {
+  local pointer=$HOME/.config/$APP/package-dir tmp
+  tmp=$(mktemp -- "$pointer.XXXXXX") || ql_die "cannot stage $pointer"
+  ql_cleanup package_dir rm -f -- "$tmp"
+  printf '%s\n' "$REPO" >"$tmp" || ql_die "cannot write $pointer"
+  mv -fT -- "$tmp" "$pointer" || ql_die "cannot publish $pointer"
 }
 
 # ---- 1. host preflight ---------------------------------------------------------------------
@@ -273,10 +283,6 @@ if [[ $DRY == 1 ]]; then
   ql_info "dry-run complete; nothing was changed"
   exit 0
 fi
-# The settings page (Cockpit) finds this checkout through package-dir, once its units are in place.
-{ (umask 077 && printf '%s\n' "$REPO" >"$HOME/.config/$APP/package-dir.tmp") \
-  && mv -f -- "$HOME/.config/$APP/package-dir.tmp" "$HOME/.config/$APP/package-dir"; } \
-  || ql_die "cannot write $HOME/.config/$APP/package-dir"
 if grep -qx 'config/config.yaml' <<<"$changed"; then restart_ll=1; fi
 ((restart_ll == 0)) || ql_mark_changed "$APP" "$LL_UNIT"
 if ! podman network exists litellm-net >/dev/null 2>&1; then ql_mark_changed "$APP" litellm-network.service; fi
@@ -284,6 +290,7 @@ if ! podman volume exists "$VOLUME" >/dev/null 2>&1; then ql_mark_changed "$APP"
 if ((no_start)); then
   systemctl --user daemon-reload
   ql_info "installed; not started (--no-start). Start with: systemctl --user start ${UNITS[*]}"
+  publish_package_dir
   exit 0
 fi
 systemctl --user reset-failed "$PG_UNIT" "$LL_UNIT" 2>/dev/null || true
@@ -312,3 +319,4 @@ LiteLLM is installed and healthy.
   Settings     $ENV_FILE (edit, then re-run $0), or the Cockpit settings page
 
 EOF
+publish_package_dir

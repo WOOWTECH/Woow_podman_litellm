@@ -10,6 +10,11 @@
 
 - Settings engine 2.0.3 candidate (Woow_cockpit commit `07c1731e0087e78274d846d540e377fc8159e379`): bound replay checks the observed run ID under the settings lock; new run IDs include random entropy. Legacy unbound replay remains available to old clients.
 
+## 1.104.0-0.3.16（2026-12-14，套件回退修正，映像不變）
+
+- 修正升級失敗後 Cockpit 可能仍讀取新版設定程式的問題。一般安裝通過健康檢查與煙霧測試後才更新 `package-dir`。`--no-start` 要等單元重新載入成功。`--dry-run` 保留原路徑。
+- 請從不同目錄升級並保留舊目錄。單元回復無法還原在原目錄內直接修改的程式。
+
 ## 1.104.0-0.3.16（2026-12-09，套件更新：應用設定頁，映像不變）
 
 - 支援 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」（應用設定協定 v2，引擎 2.0.1，三平台設定對齊）：新增 `scripts/settings.py`、`scripts/lib/woow_app_settings.py`（與 Woow_cockpit `app-settings/` 逐位元相同）與 `config/settings.json`。
