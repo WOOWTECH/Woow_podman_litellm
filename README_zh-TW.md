@@ -26,7 +26,9 @@ tests/smoke.sh
 
 ## 設定
 
-主機設定存在 `~/.config/litellm/litellm.env`（0600）。可以直接編輯後重跑 `scripts/install.sh`，或在 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」修改：頁面執行本套件的 `scripts/settings.py`（應用設定協定 v2），項目定義在 `config/settings.json`；`install.sh` 每次執行都會把套件目錄記在 `~/.config/litellm/package-dir`，頁面靠它找到套件。
+主機設定存在 `~/.config/litellm/litellm.env`（0600）。可以直接編輯後重跑 `scripts/install.sh`，或在 Cockpit「工具 → 應用軟體 → LiteLLM → 設定」修改：頁面執行本套件的 `scripts/settings.py`（應用設定協定 v2），項目定義在 `config/settings.json`。
+
+Cockpit 依 `~/.config/litellm/package-dir` 找到套件目錄。一般安裝會在健康檢查與煙霧測試通過後才更新路徑。`--no-start` 會等 systemd 成功重新載入單元後更新路徑。`--dry-run` 保留原狀。升級時請[保留舊目錄](DEPLOYMENT_zh-TW.md#61-升級)，失敗時設定頁仍可使用舊版。
 
 | 設定 | env 鍵 | 預設 | 生效方式 |
 |---|---|---|---|

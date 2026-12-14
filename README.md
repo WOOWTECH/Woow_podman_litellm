@@ -37,7 +37,9 @@ The PaaS operator, tenant plans, Kubernetes NetworkPolicy, Cloudflare ingress, a
 
 ## Settings
 
-Host settings live in `~/.config/litellm/litellm.env` (0600). Edit it and re-run `scripts/install.sh`, or use the Cockpit page Tools > Applications > LiteLLM > Settings: it runs this package's `scripts/settings.py` (app settings protocol v2) with the fields declared in `config/settings.json`. Every `install.sh` run records this checkout in `~/.config/litellm/package-dir` so the page can find it.
+Host settings live in `~/.config/litellm/litellm.env` (0600). Edit it and re-run `scripts/install.sh`, or use the Cockpit page Tools > Applications > LiteLLM > Settings: it runs this package's `scripts/settings.py` (app settings protocol v2) with the fields declared in `config/settings.json`.
+
+Cockpit finds the checkout through `~/.config/litellm/package-dir`. A normal install updates this path only after the health checks and smoke test pass. With `--no-start`, the path updates after a successful daemon reload. A dry run leaves it alone. [Keep the previous checkout](DEPLOYMENT.md#61-upgrading) so Cockpit can still use it if an upgrade fails.
 
 | Setting | Env key | Default | Takes effect |
 | --- | --- | --- | --- |

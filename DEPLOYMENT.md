@@ -241,7 +241,7 @@ Python, not curl).
 | Start again | `systemctl --user start litellm.service` (pulls Postgres up first) |
 | Change a setting | edit `~/.config/litellm/litellm.env`, then `scripts/install.sh`; or the Cockpit settings page (README, Settings) |
 | Change the model list | edit `config/config.yaml`, then `scripts/install.sh` |
-| Upgrade | `git pull && scripts/upgrade.sh` |
+| Upgrade | Run `scripts/upgrade.sh` from the new checkout |
 | Backup / restore | `scripts/backup.sh` / `scripts/restore.sh <dir>` |
 | Rotate | `scripts/rotate-secrets.sh --db` / `--master` |
 | Uninstall | `scripts/uninstall.sh` (`--purge` to delete data) |
@@ -251,8 +251,13 @@ overwrites it. Change the env file or the repo instead.
 
 ### 6.1 Upgrading
 
-The repo is the source of truth for both image versions. Bump `Image=` in the unit (and the README
-badge), commit, then:
+Keep the current checkout intact and run the upgrade from a separate directory at the
+reviewed revision. Cockpit stores a path in `~/.config/litellm/package-dir`. Updating the
+old directory in place changes the code behind that path before the upgrade starts.
+
+After a successful upgrade, check that the file points to the new directory. If installation
+fails, the path retains its previous value or stays absent if it did not exist. The unit
+snapshot does not include the Git checkout.
 
 ```bash
 scripts/upgrade.sh
