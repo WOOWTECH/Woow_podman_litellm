@@ -53,6 +53,31 @@ Cockpit finds the checkout through `~/.config/litellm/package-dir`. A normal ins
 
 The page applies with `scripts/install.sh --no-pull` (no image build or pull), which restarts LiteLLM, or starts it when it was stopped, like any installer run; it is unavailable for about a minute. A change of the custom variables alone only restarts a running LiteLLM: a stopped one reads them at its next start. Custom variables cannot override what the package manages (database, keys, Admin UI user, API docs, `WOOW_*`, `PRISMA_*` and more); keep keys out of them. Port, bind address and CPU/memory limits are not on the page; rotate the master key and the UI password with `scripts/rotate-secrets.sh` (the salt key is never rotated); models, provider keys and ChatGPT subscriptions stay in the LiteLLM UI (`/ui`, `/woow/chatgpt`). See [CHANGELOG.md](CHANGELOG.md).
 
+## Update only the Cockpit settings source
+
+For the package-only update dated 2026-12-14, Cockpit can read the new settings program, guide and changelog without reinstalling LiteLLM. The switch changes `~/.config/litellm/package-dir`. It leaves the running services, images, database and backup schedule alone. Applying settings from the page later can still restart LiteLLM.
+
+Use the service owner's account. Confirm that the service is healthy, a recovery backup is available and no installation, backup or settings job is in progress. Keep the current checkout in place. The daily backup service can still refer to its absolute path. The current checkout must be one of these revisions.
+
+- `3afb50133930e3daafffb0b4686a28c527538387` (settings engine 2.0.5)
+- `22d2846e212c7390cf5465b425b3a45532547515` (upgrade rollback fix)
+
+Use a separate, clean Git checkout of the approved update under the same home directory. Get the full 40-character commit ID from the reviewed release record and set `TARGET` to that value. Verify the new checkout against it before running any code. From the new directory, run the read-only check first.
+
+```bash
+python3 -I -B scripts/cockpit-source.py --target-commit "$TARGET"
+```
+
+If the check passes, run the same command with `--apply` and save the returned receipt ID. Reopen **Tools → Applications → LiteLLM → Settings**. Check the seven fields and the updated guide and changelog without applying settings. The image version stays the same.
+
+To undo that switch, set `ID` to its committed receipt ID and run the following command from the same new checkout.
+
+```bash
+python3 -I -B scripts/cockpit-source.py --rollback "$ID"
+```
+
+Verify the previous path and guide. This restores the pointer only. Keep both directories and the receipts under `~/.local/state/litellm/cockpit-source/`. If any command fails, check the pointer, receipt and active jobs before proceeding. Never overwrite a conflicting change or remove a lock to force a retry.
+
 ## Upgrade and data
 
 `scripts/upgrade.sh` creates a `pg_dump` before changing the proxy. A pre-existing PostgreSQL **16** volume is deliberately rejected by `scripts/install.sh`: PostgreSQL 17 cannot read a PostgreSQL 16 data directory. Export that database with the old package and restore it into a new PostgreSQL 17 volume, preserving the original `LITELLM_SALT_KEY`. Do not remove the original volume until an independently stored dump has been checked. See [migration instructions](docs/alignment.md#postgresql-16-to-17).
