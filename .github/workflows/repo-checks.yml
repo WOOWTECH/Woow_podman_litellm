@@ -18,6 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The source-switch tests check both supported historical revisions.
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: bash -n (parse every shell script)
         run: |
@@ -60,6 +64,9 @@ jobs:
 
       - name: Cockpit checkout on install and rollback
         run: bash tests/package-dir.sh
+
+      - name: Cockpit source switch and receipt rollback
+        run: python3 -I -B tests/cockpit-source.py
 
       - name: no cloudflared anywhere
         run: |
@@ -104,6 +111,7 @@ jobs:
             scripts/restore.sh scripts/rotate-secrets.sh scripts/lib/quadlet-lib.sh \
             scripts/render-args.sh scripts/settings.py scripts/lib/woow_app_settings.py \
             config/settings.json CHANGELOG.md tests/app-settings.sh tests/package-dir.sh \
+            scripts/cockpit-source.py tests/cockpit-source.py \
             tests/dryrun.sh tests/smoke.sh
           do
             if [ -s "$f" ]; then echo "ok   $f"; else echo "FAIL missing or empty: $f"; fail=1; fi

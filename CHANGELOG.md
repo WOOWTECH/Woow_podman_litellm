@@ -10,6 +10,11 @@
 
 - Settings engine 2.0.3 candidate (Woow_cockpit commit `07c1731e0087e78274d846d540e377fc8159e379`): bound replay checks the observed run ID under the settings lock; new run IDs include random entropy. Legacy unbound replay remains available to old clients.
 
+## 1.104.0-0.3.16（2026-12-14，設定頁來源切換，映像不變）
+
+- 已使用設定引擎 2.0.5 或已安裝升級回退修正的兩個指定版本，可用 `scripts/cockpit-source.py` [單獨切換設定頁來源](README_zh-TW.md#只更新-cockpit-設定頁來源)。預設只檢查，指定 `--apply` 才更新目錄指標。
+- 切換前後核對提交、目錄、鎖及設定作業。切換後讀回說明與變更紀錄，並保留收據供回退。請保留原目錄，讓原有備份排程繼續使用。
+
 ## 1.104.0-0.3.16（2026-12-14，套件回退修正，映像不變）
 
 - 修正升級失敗後 Cockpit 可能仍讀取新版設定程式的問題。一般安裝通過健康檢查與煙霧測試後才更新 `package-dir`。`--no-start` 要等單元重新載入成功。`--dry-run` 保留原路徑。
