@@ -32,7 +32,7 @@ def git(path, *args, data=None):
 
 
 def fixture(path, rev):
-    """A private index and HEAD. Borrow the two immutable source commits read-only."""
+    """A private index and HEAD. Borrow immutable source commits read-only."""
     path.mkdir()
     git(path, "init", "-q", "--template=")
     objects = git(ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
@@ -196,6 +196,52 @@ class SourceTests(unittest.TestCase):
         shutil.copytree(self.base / self.source, self.old)
         self.round_trip()
 
+    def period_update(self):
+        """Exercise the package-only transition from the release installed on 2026-12-14."""
+        self.source = "12782f8a65fb59482cd08bba0f7f6e8a6da85b8a"
+        self.old.rename(self.home / "unused source")
+        self.new.rename(self.home / "unused target")
+        fixture(self.old, self.source)
+        fixture(self.new, self.source)
+        names = ("README.md", "README_zh-TW.md", "CHANGELOG.md", "config/settings.json",
+                 "scripts/cockpit-source.py", "tests/cockpit-source.py")
+        for name in names:
+            shutil.copy2(ROOT / name, self.new / name)
+        self.approved = snapshot_commit(self.new, names)
+
+    def test_period_label_round_trip(self):
+        self.period_update()
+        self.round_trip()
+
+    def test_period_refuses_a_different_default_or_option(self):
+        self.period_update()
+        name = "config/settings.json"
+        target = self.new / name
+        original = target.read_text()
+        for old, other in [('"90d"', '"91d"'), ('"7d"', '"8d"')]:
+            with self.subTest(value=old):
+                updated = original.replace(old, other)
+                self.assertNotEqual(updated, original)
+                target.write_text(updated)
+                self.refuse(snapshot_commit(self.new, [name]))
+                self.assertFalse(self.records.exists())
+
+    def test_period_refuses_unrelated_source_change(self):
+        self.period_update()
+        name = "scripts/backup.sh"
+        with (self.new / name).open("a") as stream:
+            stream.write("\n# unrelated change\n")
+        self.refuse(snapshot_commit(self.new, [name]))
+
+    def test_legacy_transition_still_refuses_settings_file_edits(self):
+        name = "config/settings.json"
+        shutil.copy2(ROOT / name, self.new / name)
+        self.refuse(snapshot_commit(self.new, [name]))
+
+    def test_period_failed_readback_restores_exact_value(self):
+        self.period_update()
+        self.failed_readback_restores_exact_value()
+
     def test_owner_and_overrides(self):
         for key in ["HOME", "QL_STATE_ROOT", "QL_LOCK_HELD", "QL_DRY_RUN"]:
             with self.subTest(key=key), patch.dict(os.environ, {key: "/nonexistent"}):
@@ -342,6 +388,9 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(self.ptr.read_text(), str(self.new) + "\n")
 
     def test_failed_readback_restores_exact_value(self):
+        self.failed_readback_restores_exact_value()
+
+    def failed_readback_restores_exact_value(self):
         real = tool.documents
         def fail_new(package, expected):
             if package == self.new and tool.pointer(self.ptr)[0] == self.new:

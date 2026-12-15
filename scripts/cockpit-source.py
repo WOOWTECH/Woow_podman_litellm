@@ -15,10 +15,12 @@ import subprocess
 import sys
 import tempfile
 
-# SHA-256 of git ls-tree -rz <commit>. Both installed versions use the same
+# SHA-256 of git ls-tree -rz <commit>. The installed versions use the same
 # settings engine. Keep the original checkout: the backup unit names it directly.
 BASE = "22d2846e212c7390cf5465b425b3a45532547515"
+PERIOD_BASE = "12782f8a65fb59482cd08bba0f7f6e8a6da85b8a"
 SOURCES = {
+    PERIOD_BASE: "307e51782348da8ba3b79201777b4cf71189f894756e2414bd6814932554bbbb",
     "3afb50133930e3daafffb0b4686a28c527538387": "577f27a81789c7b2ab9f0df6f63a32ac85fa807d0da80db54543a71c502f9d63",
     BASE: "6184954c22f9417650f25c3a9a0e048cce429b22af8389e36508822a4d8d6a4e",
 }
@@ -31,6 +33,19 @@ CHANGES = {
     "scripts/cockpit-source.py": None,
     "tests/cockpit-source.py": None,
 }
+# The 2026-12-14 package already contains both commands. Its successor
+# changes only documentation, this tool and its tests, and one pinned label.
+# Keep the old transition independent: it cannot change config/settings.json.
+PERIOD_CHANGES = {
+    "CHANGELOG.md": b"59090fd2c8c5b2b1adf0340a54dd77b9db5db3fb",
+    "README.md": b"07157bbb1588f620ff02c67c088431d54664915a",
+    "README_zh-TW.md": b"07e813549bdc8b7340461b2582dc2b91d52827a6",
+    "scripts/cockpit-source.py": b"b15e37b10fc612d5baaff876ebef10391deb7843",
+    "tests/cockpit-source.py": b"79954e0d5c9a06016d15ea024c796ddda964e3df",
+    "config/settings.json": b"2ccbf4274981778335f3bd4e33e535ef7c71a036",
+}
+# Exact blob in package-2026-12-15 (b22e50d2), including the existing default and options.
+PERIOD_SETTINGS = b"aeb15bf2788ce4b993cdea988907f85573056fd1"
 DOCS = {"guide": "README_zh-TW.md", "changelog": "CHANGELOG.md"}
 UID = os.getuid()
 CLEAN = {"HOME": "/nonexistent", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
@@ -112,23 +127,29 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def check_target(files):
-    """Reconstruct BASE's listing from the approved target, without needing its parents."""
-    require(CHANGES.keys() <= files.keys(), "missing source update file")
+def check_target(files, source):
+    """Reconstruct the appropriate baseline from the approved target without its parents."""
+    if source == PERIOD_BASE:
+        baseline, changes = PERIOD_BASE, PERIOD_CHANGES
+        require(files.get("config/settings.json") == (b"100644", PERIOD_SETTINGS),
+                "unexpected retention settings")
+    else:
+        baseline, changes = BASE, CHANGES
+    require(changes.keys() <= files.keys(), "missing source update file")
     base = []
     for name, (mode, oid) in files.items():
-        if name in CHANGES:
-            previous = CHANGES[name]
+        if name in changes:
+            previous = changes[name]
             require(oid != previous, "incomplete six-file source update")
             if previous is None:
                 require(mode == b"100755", "source command and test must be executable")
                 continue
             oid = previous
         base.append(mode + b" blob " + oid + b"\t" + name.encode() + b"\0")
-    require(digest(b"".join(base)) == SOURCES[BASE], "changes outside the source update")
+    require(digest(b"".join(base)) == SOURCES[baseline], "changes outside the source update")
 
 
-def checkout(home, root, approved):
+def checkout(home, root, approved, source=None):
     """Check an installed version (approved=None) or the independently approved target."""
     chain(home, root)
     dot = root / ".git"
@@ -156,7 +177,8 @@ def checkout(home, root, approved):
         require(kind == b"blob" and mode in (b"100644", b"100755"), "unsupported Git entry")
         files[raw.decode()] = (mode, oid)
     if approved is not None:
-        check_target(files)
+        require(source in SOURCES, "missing installed source")
+        check_target(files, source)
     expected_index = b"".join(mode + b" " + oid + b" 0\t" + name.encode() + b"\0"
                               for name, (mode, oid) in files.items())
     require(git("ls-files", "--stage", "-z") == expected_index, "index drift")
@@ -364,7 +386,7 @@ def switch(home, approved, apply, rollback):
         require(old != product and old not in product.parents and product not in old.parents,
                 "overlapping checkouts")
         previous = checkout(home, old, None)
-        release = checkout(home, product, approved)
+        release = checkout(home, product, approved, previous[0])
         require(not old.samefile(product), "same checkout")
         roots = [signature(directory(p))[:2] for p in (old, product)]
         proof = dict(app="litellm", uid=UID, home=str(home), manifest=installed, roots=roots,
@@ -390,7 +412,7 @@ def switch(home, approved, apply, rollback):
             for root, pin, snapshot, identity in ((old, None, previous, roots[0]),
                                                   (product, approved, release, roots[1])):
                 require(signature(directory(root))[:2] == identity
-                        and checkout(home, root, pin) == snapshot, "checkout changed")
+                        and checkout(home, root, pin, previous[0]) == snapshot, "checkout changed")
             idle(home, state, quadlet)
             require(pointer(path) == expected and manifest(quadlet) == installed,
                     "pointer or manifest changed")
@@ -429,7 +451,7 @@ def switch(home, approved, apply, rollback):
                 selected, published = pointer(path)
                 require(selected == destination and published[:2] == identity
                         and published[5:] == stamp[5:], "published pointer changed")
-                require(checkout(home, selected, None if rollback else approved)
+                require(checkout(home, selected, None if rollback else approved, previous[0])
                         == (previous if rollback else release), "target changed")
                 documents(selected, target_docs)
                 guard((selected, published))

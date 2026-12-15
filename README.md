@@ -55,9 +55,13 @@ The page applies with `scripts/install.sh --no-pull` (no image build or pull), w
 
 ## Update only the Cockpit settings source
 
-For the package-only update dated 2026-12-14, Cockpit can read the new settings program, guide and changelog without reinstalling LiteLLM. The switch changes `~/.config/litellm/package-dir`. It leaves the running services, images, database and backup schedule alone. Applying settings from the page later can still restart LiteLLM.
+Cockpit can read the new settings program, guide and changelog without reinstalling LiteLLM. The switch changes `~/.config/litellm/package-dir`. It leaves the running services, images, database and backup schedule alone. Applying settings from the page later can still restart LiteLLM.
 
-Use the service owner's account. Confirm that the service is healthy, a recovery backup is available and no installation, backup or settings job is in progress. Keep the current checkout in place. The daily backup service can still refer to its absolute path. The current checkout must be one of these revisions.
+Use the service owner's account. Confirm that the service is healthy, a recovery backup is available and no installation, backup or settings job is in progress. Keep the current checkout in place. The daily backup service can still refer to its absolute path. Use the update that matches the exact installed revision.
+
+For the retention label update, the installed checkout must be `12782f8a65fb59482cd08bba0f7f6e8a6da85b8a` (package-2026-12-14). Use a reviewed release that includes the updated switch tool. The earlier `package-2026-12-15` contains the new label but its switch tool cannot perform this transition. The tool verifies the exact settings file from that package. All seven fields, the five retention choices and the 90-day default stay in place.
+
+For the earlier switch to package-2026-12-14, use that release's command from one of these installed revisions.
 
 - `3afb50133930e3daafffb0b4686a28c527538387` (settings engine 2.0.5)
 - `22d2846e212c7390cf5465b425b3a45532547515` (upgrade rollback fix)
@@ -76,7 +80,7 @@ To undo that switch, set `ID` to its committed receipt ID and run the following 
 python3 -I -B scripts/cockpit-source.py --rollback "$ID"
 ```
 
-Verify the previous path and guide. This restores the pointer only. Keep both directories and the receipts under `~/.local/state/litellm/cockpit-source/`. If any command fails, check the pointer, receipt and active jobs before proceeding. Never overwrite a conflicting change or remove a lock to force a retry.
+Verify the previous path and guide. This restores the pointer only. A receipt is valid for the exact pointer it published. Rolling back one update does not reactivate an older receipt. Keep both directories and the receipts under `~/.local/state/litellm/cockpit-source/`. If any command fails, check the pointer, receipt and active jobs before proceeding. Never overwrite a conflicting change or remove a lock to force a retry.
 
 ## Upgrade and data
 
