@@ -62,7 +62,7 @@
     },
     {
       "key": "spend_logs_retention",
-      "label": "用量明細保留天數",
+      "label": "用量紀錄保留期間",
       "description": "每筆請求的明細紀錄（資料庫成長的主因）保留多久，超過的每天自動刪除。在 LiteLLM 後台改這項不會生效，請在這裡設定。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
       "type": "select",
       "options": [
