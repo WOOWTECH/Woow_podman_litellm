@@ -61,6 +61,10 @@ Cockpit can read the new settings program, guide and changelog without reinstall
 
 Use the service owner's account. Confirm that the service is healthy, a recovery backup is available and no installation, backup or settings job is in progress. Keep the current checkout in place. The daily backup service can still refer to its absolute path. Use the update that matches the exact installed revision.
 
+For the hourly sign-in menu, start from `12de2a3622daae78a39f78872a89df9efed9e3ab` (`package-2026-12-15.2`). Use a reviewed successor whose first parent is `c8c2cb2653a774c3d9551e54689fdeb5dda91e33` (`package-2026-12-17`). That base release has the menu but its tool cannot make this switch. Only this command, its test, both READMEs and the changelog may differ from the base. Use the successor's full commit ID as `TARGET`.
+
+The check and switch stop if the saved sign-in duration, log level or retention period is outside the menu. Review the named field before proceeding. The tool never converts settings or fills in missing keys. For absent settings, Cockpit continues to display 24h, INFO, 90d and API docs enabled. The new installation defaults apply only to new installs. Rollback uses the original receipt and leaves the environment untouched.
+
 For the retention label update, the installed checkout must be `12782f8a65fb59482cd08bba0f7f6e8a6da85b8a` (package-2026-12-14). Use a reviewed release that includes the updated switch tool. The earlier `package-2026-12-15` contains the new label but its switch tool cannot perform this transition. The tool verifies the exact settings file from that package. All seven fields, the five retention choices and the 90-day default stay in place.
 
 For the earlier switch to package-2026-12-14, use that release's command from one of these installed revisions.

@@ -46,6 +46,21 @@ PERIOD_CHANGES = {
 }
 # Exact blob in package-2026-12-15 (b22e50d2), including the existing default and options.
 PERIOD_SETTINGS = b"aeb15bf2788ce4b993cdea988907f85573056fd1"
+# package-2026-12-15.2 is also a valid historical *target*. Keep the
+# source-only exclusion above independent from this additional installed tree.
+DURATION_SOURCE = "12de2a3622daae78a39f78872a89df9efed9e3ab"
+INSTALLED = {**SOURCES, DURATION_SOURCE: "387b443756990ae300997a30151cbd76e8cb5c7bbc88e54356750a10a47638bc"}
+# Restore these five blobs to reconstruct the complete package-2026-12-17
+# listing, including the untouched settings, env example, engine and units.
+DURATION_BASE = "c8c2cb2653a774c3d9551e54689fdeb5dda91e33"
+DURATION_TREE = "f396fb5210dfbcad4ce834cde1ec1b108a14db9bcfe92505e6abe6cf47e0c2ab"
+DURATION_CHANGES = {
+    "CHANGELOG.md": b"196d6a2a882748f959840cf9f7d8ab0a72a090af",
+    "README.md": b"fd83c8cc4f2bc8f501d87f2e4b9d8409ff4f1504",
+    "README_zh-TW.md": b"8f47e775ab675f0b3d7d6556ea43ea276e3c4547",
+    "scripts/cockpit-source.py": b"3e2511e1638abc66dd2e66b75610d448c8918fcd",
+    "tests/cockpit-source.py": b"dfe8a0b0d816a3be9eb5512c3008be2702442ce2",
+}
 DOCS = {"guide": "README_zh-TW.md", "changelog": "CHANGELOG.md"}
 UID = os.getuid()
 CLEAN = {"HOME": "/nonexistent", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
@@ -129,24 +144,26 @@ def digest(data):
 
 def check_target(files, source):
     """Reconstruct the appropriate baseline from the approved target without its parents."""
-    if source == PERIOD_BASE:
-        baseline, changes = PERIOD_BASE, PERIOD_CHANGES
+    if source == DURATION_SOURCE:
+        expected, changes = DURATION_TREE, DURATION_CHANGES
+    elif source == PERIOD_BASE:
+        expected, changes = SOURCES[PERIOD_BASE], PERIOD_CHANGES
         require(files.get("config/settings.json") == (b"100644", PERIOD_SETTINGS),
                 "unexpected retention settings")
     else:
-        baseline, changes = BASE, CHANGES
+        expected, changes = SOURCES[BASE], CHANGES
     require(changes.keys() <= files.keys(), "missing source update file")
     base = []
     for name, (mode, oid) in files.items():
         if name in changes:
             previous = changes[name]
-            require(oid != previous, "incomplete six-file source update")
+            require(oid != previous, "incomplete source update")
             if previous is None:
                 require(mode == b"100755", "source command and test must be executable")
                 continue
             oid = previous
         base.append(mode + b" blob " + oid + b"\t" + name.encode() + b"\0")
-    require(digest(b"".join(base)) == SOURCES[baseline], "changes outside the source update")
+    require(digest(b"".join(base)) == expected, "changes outside the source update")
 
 
 def checkout(home, root, approved, source=None):
@@ -167,7 +184,7 @@ def checkout(home, root, approved, source=None):
     listing = git("ls-tree", "-rz", "HEAD")
     tree = digest(listing)
     if approved is None:
-        require(SOURCES.get(commit) == tree, "unrecognized installed source")
+        require(INSTALLED.get(commit) == tree, "unrecognized installed source")
     else:
         require(commit == approved and commit not in SOURCES, "wrong target commit")
     files = {}
@@ -177,7 +194,11 @@ def checkout(home, root, approved, source=None):
         require(kind == b"blob" and mode in (b"100644", b"100755"), "unsupported Git entry")
         files[raw.decode()] = (mode, oid)
     if approved is not None:
-        require(source in SOURCES, "missing installed source")
+        require(source in INSTALLED, "missing installed source")
+        if source == DURATION_SOURCE:
+            # The raw header also works for shallow approved checkouts and PR merges.
+            first_parent = git("cat-file", "commit", commit).split(b"\n", 2)[1]
+            require(first_parent == b"parent " + DURATION_BASE.encode(), "wrong release parent")
         check_target(files, source)
     expected_index = b"".join(mode + b" " + oid + b" 0\t" + name.encode() + b"\0"
                               for name, (mode, oid) in files.items())
@@ -206,6 +227,22 @@ def checkout(home, root, approved, source=None):
     walk(root)
     require(not files and len(docs) == 2, "incomplete checkout")
     return commit, tree, docs
+
+
+def menu_snapshot(env, package):
+    """Validate only the pinned select fields, using EnvFile.get's last KEY= line wins rule."""
+    settings = json.loads(read(package / "config/settings.json")[0])
+    menus = {field["env"]: field for field in settings["fields"] if field["type"] == "select"}
+    raw, stamp = read(env)
+    current = {}
+    for line in raw.decode().split("\n"):
+        name, sep, value = line.partition("=")
+        if sep and name in menus:
+            current[name] = value
+    for name, field in menus.items():
+        require(current.get(name, field["default"]) in {option["value"] for option in field["options"]},
+                name + " is outside the settings menu; review the existing value before switching")
+    return stamp
 
 
 def documents(package, expected):
@@ -400,6 +437,9 @@ def switch(home, approved, apply, rollback):
             tx = dict(proof, raw=str(current) + "\n", original=stamp, new=str(product))
             destination = product
             original_docs, target_docs = previous[2], release[2]
+        # Only this forward transition introduces a menu. Never gate recovery on later env edits.
+        env = path.parent / "litellm.env"
+        menu = menu_snapshot(env, product) if previous[0] == DURATION_SOURCE and not rollback else None
         documents(current, original_docs)
         documents(destination, target_docs)
 
@@ -414,6 +454,8 @@ def switch(home, approved, apply, rollback):
                 require(signature(directory(root))[:2] == identity
                         and checkout(home, root, pin, previous[0]) == snapshot, "checkout changed")
             idle(home, state, quadlet)
+            if menu is not None:
+                require(menu_snapshot(env, product) == menu, "settings changed during switch")
             require(pointer(path) == expected and manifest(quadlet) == installed,
                     "pointer or manifest changed")
             held()

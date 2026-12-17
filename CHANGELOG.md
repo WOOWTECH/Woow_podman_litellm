@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- 支援從 `package-2026-12-15.2` 單獨切換至含新版工具的後台登入時數選單。切換前核對 `package-2026-12-17` 的產品內容及現有選單值，保留舊設定與缺鍵行為，並可用收據退回原目錄。
+
 - 支援從 package-2026-12-14 單獨更新 Cockpit 的「用量紀錄保留期間」欄名及說明。切換工具比對已發行的設定檔與原安裝來源，保留原選項、預設值、服務和備份排程。可用本次收據退回原目錄。
 
 - Settings engine 2.0.5 (Woow_cockpit release 2026.12.12.2, commit `6cb2ca08b58e2d4d27f44c7518c0da51796421b4`; byte-identical, pinned by SHA-256): custom environment variables also refuse other spellings of a protected name, i.e. another case or extra `__` around it (`database_url`, `__LITELLM_MASTER_KEY__`, `pythonpath`); names refused before keep the same error, and `config/settings.json` is unchanged. Requires Cockpit 2026.12.12.2 or later for bound replay: older Cockpit binds replays only for engines 2.0.3 and 2.0.4.
