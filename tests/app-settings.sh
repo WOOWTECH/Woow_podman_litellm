@@ -7,7 +7,7 @@
 #   - scripts/lib/woow_app_settings.py is the pinned engine 2.0.5 byte for byte, scripts/settings.py the unchanged
 #     stub (Woow_cockpit app-settings/VERSIONS);
 #   - config/settings.json passes the engine's validation: get on a fresh home whose env file is the example, every
-#     field reads back its default without a "problem", secrets only as {"set": false};
+#     field reads back its fresh-install value without a "problem", secrets only as {"set": false};
 #   - apply checks values, stores them (env file stays 0600, other lines kept) and hands the run to exactly one
 #     transient unit (systemd-run argv); a runtime field try-restarts only its declared, running units;
 #   - secrets never reach stdout, argv, the status files or the log;
@@ -49,8 +49,8 @@ FIELDS = ['ui_username', 'ui_session_duration', 'log_level', 'spend_logs_retenti
           'api_docs', 'env_vars']         # in manifest order
 ACTIONS = []
 # One change per apply mode the package uses: (set, confirm, env lines expected afterwards in <file>).
-INSTALL_CHANGE = ({'spend_logs_retention': '30d', 'api_docs': False}, [],
-                  {ENV_REL: ['LITELLM_SPEND_LOGS_RETENTION=30d', 'LITELLM_API_DOCS=false']})
+INSTALL_CHANGE = ({'spend_logs_retention': '90d', 'api_docs': True}, [],
+                  {ENV_REL: ['LITELLM_SPEND_LOGS_RETENTION=90d', 'LITELLM_API_DOCS=true']})
 RUNTIME_CHANGE = ({'env_vars': [{'name': 'HTTPS_PROXY', 'value': 'http://proxy.lan:3128'}]}, [],
                   {EXTRA_ENV: ['HTTPS_PROXY=http://proxy.lan:3128']})
 SECRET_FIELD = None                       # a password field stored in an env file, e.g. 'minimax_api_key'
@@ -226,10 +226,32 @@ try:
             check(value == {'set': False}, f'{field["key"]}: a fresh secret reads {value}')
         elif field['type'] == 'env_list':
             check(value == [], f'{field["key"]}: {value}')
-        elif 'default' in field:
+        elif 'default' in field and field['key'] not in ('log_level', 'api_docs', 'ui_session_duration', 'spend_logs_retention'):
             check(value == field['default'], f'{field["key"]}: example {value!r} differs from default {field["default"]!r}')
     print(f'app-settings: ok: get ({len(FIELDS)} fields, {len(ACTIONS)} actions, version {answer["package_version"]})')
 
+    for key, expected in (('ui_session_duration', '4h'), ('spend_logs_retention', '30d'),
+                          ('api_docs', False), ('log_level', 'WARNING')):
+        check(answer['values'][key] == expected, f'{key}: unexpected fresh install value')
+    duration = next(f for f in answer['fields'] if f['key'] == 'ui_session_duration')
+    check(duration['type'] == 'select' and [o['value'] for o in duration['options']] ==
+          [f'{h}h' for h in range(1, 25)], 'must offer all whole-hour session lengths')
+    # The environment template seeds *new* installations. Missing keys on a legacy
+    # installation must agree with scripts/render-args.sh, not the new template.
+    fresh = env_path.read_bytes()
+    legacy = [line for line in fresh.splitlines(keepends=True)
+              if not line.startswith((b'LITELLM_API_DOCS=', b'LITELLM_UI_SESSION_DURATION=',
+                                      b'LITELLM_SPEND_LOGS_RETENTION=', b'LITELLM_LOG='))]
+    for extra in (b'', b'LITELLM_LOG=INFO\\n'):
+        payload = b''.join(legacy) + b'\\n' + extra
+        env_path.write_bytes(payload)
+        code, old, _ = settings('get')
+        check(code == 0 and not old.get('problems'), 'could not read legacy settings')
+        for key, expected in (('ui_session_duration', '24h'), ('spend_logs_retention', '90d'),
+                              ('api_docs', True), ('log_level', 'INFO')):
+            check(old['values'][key] == expected, f'{key}: missing legacy key got a new-install default')
+        check(env_path.read_bytes() == payload, 'get updated legacy env')
+    env_path.write_bytes(fresh)
     # Refusals: exit 1, one JSON line, nothing stored, nothing started.
     before = env_path.read_bytes()
     for request, code_wanted in (({'set': {'no_such_field': 'x'}}, 'unknown-field'),
@@ -312,8 +334,8 @@ try:
     # ---- LiteLLM: what install.sh renders from the values the page stored ---------------------------------
     # The settings page re-runs the installer without building or pulling images.
     check(MANIFEST['install'] == {'argv': ['scripts/install.sh', '--no-pull']}, f'install: {MANIFEST["install"]}')
-    for request, code_wanted in (({'set': {'ui_session_duration': '25h'}}, 'pattern'),
-                                 ({'set': {'ui_session_duration': '90m'}}, 'pattern'),
+    for request, code_wanted in (({'set': {'ui_session_duration': '25h'}}, 'not-an-option'),
+                                 ({'set': {'ui_session_duration': '90m'}}, 'not-an-option'),
                                  ({'set': {'ui_username': 'admin@example.com'}}, 'pattern'),
                                  ({'set': {'ui_username': ''}}, 'required'),
                                  ({'set': {'spend_logs_retention': '14d'}}, 'not-an-option')):
@@ -352,21 +374,26 @@ render_config "$2" "$3"
         return [line for line in config if line.strip().startswith('password_policy_check_breached_passwords')]
 
     (unit, config), _ = render(ENV_EXAMPLE, 'example')
-    for line in ('Environment=DOCS_URL=/docs', 'Environment=LITELLM_UI_SESSION_DURATION=24h',
-                 'Environment=LITELLM_LOG=INFO', 'Environment=UI_USERNAME=admin',
+    for line in ('Environment=NO_DOCS=True', 'Environment=NO_REDOC=True', 'Environment=NO_OPENAPI=True',
+                 'Environment=LITELLM_UI_SESSION_DURATION=4h',
+                 'Environment=LITELLM_LOG=WARNING', 'Environment=UI_USERNAME=admin',
                  'EnvironmentFile=%h/.config/litellm/litellm-extra.env'):
         check(line in unit, f'the example renders without {line!r}')
-    check(not any(line.startswith('Environment=NO_') for line in unit), 'the example turns the API docs off')
-    for line in ('  maximum_spend_logs_retention_period: "90d"', 'model_list: []'):
+    check(not any(line.startswith('Environment=DOCS_URL=') for line in unit), 'the example unexpectedly exposes API docs')
+    for line in ('  maximum_spend_logs_retention_period: "30d"', 'model_list: []'):
         check(line in config, f'the example config.yaml lacks {line!r}')
     check(not breach_keys(config), f'the check is on, yet config.yaml sets it: {breach_keys(config)}')
-    # What the page stored above (30d, API docs off), then every other field changed through the engine too.
-    code, answer, _ = settings('apply', request={'set': {'ui_username': 'gw-admin', 'ui_session_duration': '4h',
+    # Explicit values must win over new defaults, including the old defaults.
+    (existing_unit, existing_config), _ = render(env_path, 'explicit')
+    check('Environment=DOCS_URL=/docs' in existing_unit and
+          '  maximum_spend_logs_retention_period: "90d"' in existing_config, 'lost explicit old settings')
+    code, answer, _ = settings('apply', request={'set': {'ui_username': 'gw-admin', 'ui_session_duration': '24h',
+                                                         'api_docs': False, 'spend_logs_retention': '30d',
                                                          'log_level': 'ERROR', 'password_breach_check': False}})
     check(code == 0 and answer['install'] is True, f'apply: {answer}')
     (unit, config), _ = render(env_path, 'page')
     for line in ('Environment=NO_DOCS=True', 'Environment=NO_REDOC=True', 'Environment=NO_OPENAPI=True',
-                 'Environment=LITELLM_UI_SESSION_DURATION=4h', 'Environment=LITELLM_LOG=ERROR',
+                 'Environment=LITELLM_UI_SESSION_DURATION=24h', 'Environment=LITELLM_LOG=ERROR',
                  'Environment=UI_USERNAME=gw-admin'):
         check(line in unit, f'the stored settings render without {line!r}')
     check(not any(line.startswith('Environment=DOCS_URL=') for line in unit), 'DOCS_URL is set with the docs off')
@@ -375,12 +402,13 @@ render_config "$2" "$3"
           f'the check is off, yet config.yaml has {breach_keys(config)}')
     # An env file from before these settings renders today's behaviour; a bad hand-edited value stops the render.
     older = work / 'older.env'
-    older.write_text(''.join(line + '\n' for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
+    older.write_text(''.join(('LITELLM_LOG=INFO' if line.startswith('LITELLM_LOG=') else line) + '\n' for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
                              if not line.startswith(('LITELLM_UI_SESSION_DURATION=', 'LITELLM_SPEND_LOGS_RETENTION=',
                                                      'LITELLM_API_DOCS=', 'LITELLM_PASSWORD_BREACH_CHECK='))),
                      encoding='utf-8')
     (unit, config), _ = render(older, 'older')
-    check('Environment=DOCS_URL=/docs' in unit and 'Environment=LITELLM_UI_SESSION_DURATION=24h' in unit,
+    check('Environment=DOCS_URL=/docs' in unit and 'Environment=LITELLM_UI_SESSION_DURATION=24h' in unit
+          and 'Environment=LITELLM_LOG=INFO' in unit,
           'an older env file does not render the earlier defaults')
     check('  maximum_spend_logs_retention_period: "90d"' in config and not breach_keys(config),
           'an older env file changes the retention or sets the breached-password check')

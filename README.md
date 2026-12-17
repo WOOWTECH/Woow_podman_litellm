@@ -44,12 +44,14 @@ Cockpit finds the checkout through `~/.config/litellm/package-dir`. A normal ins
 | Setting | Env key | Default | Takes effect |
 | --- | --- | --- | --- |
 | Admin UI user | `LITELLM_UI_USERNAME` | `admin` | installer re-run; signs out every Admin UI session |
-| Admin UI session length | `LITELLM_UI_SESSION_DURATION` | `24h` (1h-24h) | installer re-run; later sign-ins |
-| Log level | `LITELLM_LOG` | `INFO` | installer re-run |
-| Spend log retention | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | installer re-run (rendered into `config.yaml`) |
+| Admin UI session length | `LITELLM_UI_SESSION_DURATION` | `4h` (1h-24h) | installer re-run; later sign-ins |
+| Log level | `LITELLM_LOG` | `WARNING` | installer re-run |
+| Spend log retention | `LITELLM_SPEND_LOGS_RETENTION` | `30d` | installer re-run (rendered into `config.yaml`) |
 | Breached-password check | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | installer re-run; only `false` is written into `config.yaml`, on leaves LiteLLM's own setting |
-| API docs (`/docs`) | `LITELLM_API_DOCS` | `true` | installer re-run; off = `/docs`, `/redoc`, `/openapi.json` answer 404 |
+| API docs (`/docs`) | `LITELLM_API_DOCS` | `false` | installer re-run; off = `/docs`, `/redoc`, `/openapi.json` answer 404 |
 | Custom environment variables | `~/.config/litellm/litellm-extra.env` | empty | LiteLLM restart |
+
+These defaults apply to new installations. Upgrades preserve explicit values. Older environment files without session, retention or API docs settings retain the previous behavior of 24 hours, 90 days and enabled docs respectively. Back up any usage records you need before shortening retention.
 
 The page applies with `scripts/install.sh --no-pull` (no image build or pull), which restarts LiteLLM, or starts it when it was stopped, like any installer run; it is unavailable for about a minute. A change of the custom variables alone only restarts a running LiteLLM: a stopped one reads them at its next start. Custom variables cannot override what the package manages (database, keys, Admin UI user, API docs, `WOOW_*`, `PRISMA_*` and more); keep keys out of them. Port, bind address and CPU/memory limits are not on the page; rotate the master key and the UI password with `scripts/rotate-secrets.sh` (the salt key is never rotated); models, provider keys and ChatGPT subscriptions stay in the LiteLLM UI (`/ui`, `/woow/chatgpt`). See [CHANGELOG.md](CHANGELOG.md).
 

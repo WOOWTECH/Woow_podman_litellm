@@ -33,12 +33,14 @@ Cockpit 依 `~/.config/litellm/package-dir` 找到套件目錄。一般安裝會
 | 設定 | env 鍵 | 預設 | 生效方式 |
 |---|---|---|---|
 | 後台帳號 | `LITELLM_UI_USERNAME` | `admin` | 重跑安裝程式；所有後台登入會被登出 |
-| 後台登入有效時間 | `LITELLM_UI_SESSION_DURATION` | `24h`（1h–24h） | 重跑安裝程式；之後的登入才適用 |
-| 記錄等級 | `LITELLM_LOG` | `INFO` | 重跑安裝程式 |
-| 用量紀錄保留期間 | `LITELLM_SPEND_LOGS_RETENTION` | `90d` | 重跑安裝程式（寫進 `config.yaml`） |
+| 後台登入有效時間 | `LITELLM_UI_SESSION_DURATION` | `4h`（1h–24h） | 重跑安裝程式；之後的登入才適用 |
+| 記錄等級 | `LITELLM_LOG` | `WARNING` | 重跑安裝程式 |
+| 用量紀錄保留期間 | `LITELLM_SPEND_LOGS_RETENTION` | `30d` | 重跑安裝程式（寫進 `config.yaml`） |
 | 檢查密碼是否外洩 | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | 重跑安裝程式；只有關閉時寫進 `config.yaml`，開啟時以 LiteLLM 自己的設定為準 |
-| API 說明頁（/docs） | `LITELLM_API_DOCS` | `true` | 重跑安裝程式；關閉時 /docs、/redoc、/openapi.json 回 404 |
+| API 說明頁（/docs） | `LITELLM_API_DOCS` | `false` | 重跑安裝程式；關閉時 /docs、/redoc、/openapi.json 回 404 |
 | 自訂環境變數 | `~/.config/litellm/litellm-extra.env` | 空 | 重新啟動 LiteLLM |
+
+這些預設值適用於全新安裝。升級保留原有值。舊環境檔若缺少登入時效、用量紀錄保留期間或 API 說明頁設定，仍分別沿用 24 小時、90 天和開啟。縮短保留期間前請先備份需要的用量紀錄。
 
 設定頁以 `scripts/install.sh --no-pull` 套用（不建置、不拉取映像），和平常執行安裝程式一樣會重新啟動 LiteLLM（停止中的會被啟動），約一分鐘無法使用。只改自訂環境變數時只重新啟動正在執行的 LiteLLM，停止中的下次啟動才套用。自訂環境變數不能覆寫套件管理的變數（資料庫、金鑰、後台帳號、API 說明頁、`WOOW_`、`PRISMA_` 等），也請勿放金鑰。連接埠、綁定位址與 CPU／記憶體上限不在設定頁；master key 與後台密碼用 `scripts/rotate-secrets.sh` 更換（salt key 永不更換）；模型、供應商金鑰與 ChatGPT 訂閱在 LiteLLM 後台（`/ui`、`/woow/chatgpt`）設定。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。
 

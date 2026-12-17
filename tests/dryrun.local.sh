@@ -47,7 +47,8 @@ rendered_has() { # rendered_has <variant> <line>...: its rendered litellm.contai
     fi
   done
 }
-rendered_has example 'Environment=DOCS_URL=/docs' 'Environment=LITELLM_UI_SESSION_DURATION=24h' \
+rendered_has example 'Environment=NO_DOCS=True' 'Environment=NO_REDOC=True' 'Environment=NO_OPENAPI=True' \
+  'Environment=LITELLM_LOG=WARNING' 'Environment=LITELLM_UI_SESSION_DURATION=4h' \
   'EnvironmentFile=%h/.config/litellm/litellm-extra.env'
 rendered_has fixture-lan 'Environment=DOCS_URL=/docs' 'Environment=LITELLM_UI_SESSION_DURATION=24h'
 rendered_has fixture-locked-down 'Environment=NO_DOCS=True' 'Environment=NO_REDOC=True' \
@@ -67,7 +68,7 @@ for env in "$REPO/config/litellm.env.example" "$REPO"/tests/fixtures/*.env; do
     local_fail "config/config.yaml does not render with $name: $(tr '\n' ' ' <"$WORK/config-render.log")"
   fi
 done
-if grep -qx '  maximum_spend_logs_retention_period: "90d"' "$WORK/config-litellm/config.yaml" \
+if grep -qx '  maximum_spend_logs_retention_period: "30d"' "$WORK/config-litellm/config.yaml" \
   && grep -qx '  maximum_spend_logs_retention_period: "30d"' "$WORK/config-locked-down/config.yaml"; then
   local_ok "config.yaml: the spend log retention follows the env file"
 else
