@@ -205,13 +205,24 @@ class SourceTests(unittest.TestCase):
         fixture(self.new, self.source)
         names = ("README.md", "README_zh-TW.md", "CHANGELOG.md", "config/settings.json",
                  "scripts/cockpit-source.py", "tests/cockpit-source.py")
+        # This operation is restricted to the old label-only release. Include its
+        # actual files, never the current PR (which can legitimately change defaults).
+        released = self.home / "period-release"
+        fixture(released, "12de2a3622daae78a39f78872a89df9efed9e3ab")
         for name in names:
-            shutil.copy2(ROOT / name, self.new / name)
+            shutil.copy2(released / name, self.new / name)
         self.approved = snapshot_commit(self.new, names)
 
     def test_period_label_round_trip(self):
         self.period_update()
         self.round_trip()
+
+    def test_period_refuses_the_new_installation_profile(self):
+        self.period_update()
+        name = "config/settings.json"
+        shutil.copy2(ROOT / name, self.new / name)
+        self.refuse(snapshot_commit(self.new, [name]))
+        self.assertFalse(self.records.exists())
 
     def test_period_refuses_a_different_default_or_option(self):
         self.period_update()
