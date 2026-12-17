@@ -22,6 +22,8 @@ spec = importlib.util.spec_from_file_location("source", ROOT / COMMAND)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 FIRST = "3afb50133930e3daafffb0b4686a28c527538387"
+DURATION_SOURCE = "12de2a3622daae78a39f78872a89df9efed9e3ab"
+DURATION_BASE = "c8c2cb2653a774c3d9551e54689fdeb5dda91e33"
 FAKE_IDLE = b"LoadState=not-found\nActiveState=inactive\n"
 
 
@@ -44,12 +46,12 @@ def fixture(path, rev):
     git(path, "checkout-index", "--all")
 
 
-def snapshot_commit(path, names):
+def snapshot_commit(path, names, *, parent=tool.BASE):
     """Make a disposable Git object solely in the fixture. Never edit the caller's index or refs."""
     git(path, "update-index", "--add", "--", *names)
     tree = git(path, "write-tree").decode().strip()
     who = "Fixture <fixture@example.invalid> 1700000000 +0000"
-    body = f"tree {tree}\nparent {tool.BASE}\nauthor {who}\ncommitter {who}\n\nFixture\n"
+    body = f"tree {tree}\nparent {parent}\nauthor {who}\ncommitter {who}\n\nFixture\n"
     rev = git(path, "hash-object", "-w", "-t", "commit", "--stdin", data=body.encode()).decode().strip()
     (path / ".git/HEAD").write_text(rev + "\n")
     return rev
@@ -251,6 +253,110 @@ class SourceTests(unittest.TestCase):
 
     def test_period_failed_readback_restores_exact_value(self):
         self.period_update()
+        self.failed_readback_restores_exact_value()
+
+    def duration_update(self):
+        """Only the five delivery files vary from the published profile, even on a future CI merge."""
+        self.source = DURATION_SOURCE
+        self.old.rename(self.home / "unused source")
+        self.new.rename(self.home / "unused target")
+        fixture(self.old, self.source)
+        fixture(self.new, DURATION_BASE)
+        names = ("README.md", "README_zh-TW.md", "CHANGELOG.md", COMMAND, "tests/cockpit-source.py")
+        for name in names:
+            shutil.copy2(ROOT / name, self.new / name)
+        self.approved = snapshot_commit(self.new, names, parent=DURATION_BASE)
+
+    def test_duration_round_trip_preserves_custom_values(self):
+        self.duration_update()
+        self.env.write_text("LITELLM_UI_SESSION_DURATION=7h\nLITELLM_SPEND_LOGS_RETENTION=180d\n"
+                            "LITELLM_LOG=ERROR\nLITELLM_API_DOCS=true\n")
+        self.round_trip()
+
+    def test_duration_round_trip_missing_keys_are_not_added(self):
+        self.duration_update()
+        self.round_trip()
+
+    def test_duration_all_hours_and_incompatible_menus(self):
+        self.duration_update()
+        for hour in range(1, 25):
+            with self.subTest(hour=hour):
+                self.env.write_text(f"LITELLM_UI_SESSION_DURATION={hour}h\n")
+                self.assertEqual(self.cli("--target-commit", self.approved)["action"], "check")
+        for key, bad in (("LITELLM_UI_SESSION_DURATION", "25h"), ("LITELLM_UI_SESSION_DURATION", "04h"),
+                         ("LITELLM_UI_SESSION_DURATION", ""), ("LITELLM_LOG", "TEST_ONLY_MARKER"),
+                         ("LITELLM_SPEND_LOGS_RETENTION", "48h")):
+            with self.subTest(key=key, value=bad):
+                self.env.write_text(f"{key}={bad}\n")
+                before = snapshot(self.protected)
+                error = self.cli("--target-commit", self.approved, ok=False)
+                self.assertIn(key, error)
+                self.assertNotIn("TEST_ONLY_MARKER", error)
+                self.refuse()
+                self.assertFalse(self.records.exists())
+                self.assertEqual(snapshot(self.protected), before)
+
+    def test_duration_refuses_wrong_pair_and_unchanged_release(self):
+        self.duration_update()
+        # Installing this exact release from the 14th remains a valid historical pair.
+        self.assertEqual(tool.checkout(self.home, self.old, DURATION_SOURCE, tool.PERIOD_BASE)[0],
+                         DURATION_SOURCE)
+        for rev in (FIRST, tool.BASE, tool.PERIOD_BASE, DURATION_BASE):
+            with self.subTest(rev=rev):
+                self.ptr.write_text(str(self.home / rev) + "\n")
+                fixture(self.home / rev, rev)
+                self.refuse()
+        self.ptr.write_bytes(self.raw)
+        self.refuse(DURATION_BASE)
+        self.refuse(snapshot_commit(self.new, [], parent=DURATION_SOURCE))
+        self.assertEqual(snapshot_commit(self.new, [], parent=DURATION_BASE), self.approved)
+        with patch.object(tool, "__file__", str(self.home / DURATION_BASE / COMMAND)):
+            self.refuse(DURATION_BASE)
+        snapshot_commit(self.old, [], parent=DURATION_SOURCE)
+        self.refuse()
+        self.assertFalse(self.records.exists())
+
+    def test_duration_refuses_any_other_product_change(self):
+        self.duration_update()
+        for name in ("config/litellm.env.example", "config/settings.json", "scripts/settings.py",
+                     "scripts/backup.sh", "scripts/install.sh", "quadlet/litellm.container"):
+            with self.subTest(path=name):
+                target = self.new / name
+                data = target.read_bytes()
+                target.write_bytes(data + b"\n")
+                self.refuse(snapshot_commit(self.new, [name], parent=DURATION_BASE))
+                target.write_bytes(data)
+                self.assertEqual(snapshot_commit(self.new, [name], parent=DURATION_BASE), self.approved)
+        name = "README.md"
+        (self.new / name).write_bytes(git(ROOT, "show", DURATION_BASE + ":" + name))
+        self.refuse(snapshot_commit(self.new, [name], parent=DURATION_BASE))
+        self.assertFalse(self.records.exists())
+
+    def test_duration_rechecks_env_without_overwriting_changes(self):
+        self.duration_update()
+        with self.after_prepare(lambda: self.env.write_text("LITELLM_UI_SESSION_DURATION=25h\n")):
+            self.refuse()
+        self.assertEqual(self.env.read_text(), "LITELLM_UI_SESSION_DURATION=25h\n")
+        record, = self.records.glob("*.json")
+        self.assertEqual(json.loads(record.read_bytes())["phase"], "aborted")
+
+    def test_duration_rollback_keeps_later_env_and_does_not_record_values(self):
+        self.duration_update()
+        self.env.write_text("OTHER=TEST_ONLY_MARKER\nLITELLM_UI_SESSION_DURATION=7h\n")
+        rid = self.apply()
+        # A later, CLI-supported retention period outside the menu must not block recovery.
+        self.env.write_text("LITELLM_SPEND_LOGS_RETENTION=48h\n")
+        changed = snapshot(self.protected)
+        self.assertEqual(self.cli("--rollback", rid)["action"], "rollback")
+        self.assertEqual(snapshot(self.protected), changed)
+        self.assertEqual(self.ptr.read_bytes(), self.raw)
+        receipt = (self.records / (rid + ".json")).read_text()
+        self.assertNotIn("TEST_ONLY_MARKER", receipt)
+        self.assertNotIn("LITELLM_UI_SESSION_DURATION", receipt)
+        self.cli("--rollback", rid, ok=False)
+
+    def test_duration_failed_readback_restores_exact_value(self):
+        self.duration_update()
         self.failed_readback_restores_exact_value()
 
     def test_owner_and_overrides(self):
