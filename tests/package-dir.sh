@@ -189,8 +189,10 @@ log_case() (
   sha256sum "$unit" >"$state/manifest"
   if [[ $want == refused ]]; then
     cp "$env" "$home/env-before"
-    ! env -i HOME="$home" PATH="$work/bin:/usr/bin:/bin" TMPDIR="$home" UNIT="$unit" FAIL=none SMOKE_FORCE_FAIL=0 \
-      "$pkg/scripts/install.sh" --no-start --no-pull --set "LITELLM_LOG=$stored" >"$home/output" 2>&1
+    if env -i HOME="$home" PATH="$work/bin:/usr/bin:/bin" TMPDIR="$home" UNIT="$unit" FAIL=none SMOKE_FORCE_FAIL=0 \
+      "$pkg/scripts/install.sh" --no-start --no-pull --set "LITELLM_LOG=$stored" >"$home/output" 2>&1; then
+      return 1
+    fi
     cmp -s "$env" "$home/env-before" && grep -q -- '--set LITELLM_LOG: only ERROR or WARNING' "$home/output"
     return
   fi
@@ -199,7 +201,7 @@ log_case() (
   [[ $(grep -c '^LITELLM_LOG=' "$env") == 1 ]] && grep -qx "LITELLM_LOG=$want" "$env"
   grep -qx "Environment=LITELLM_LOG=$want" "$unit"
   if [[ $stored == "$want" ]]; then
-    ! grep -q 'is no longer offered' "$home/output"
+    if grep -q 'is no longer offered' "$home/output"; then return 1; fi
   else
     local shown=$stored
     [[ $stored != none ]] || shown='<not set>'
