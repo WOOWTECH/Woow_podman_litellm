@@ -173,5 +173,47 @@ for start in previous absent; do
   for fault in health readiness smoke summary stage rename none; do run upgrade "$start" "$fault"; done
 done
 run install directory invalid
+
+# Log level of an older package: install.sh keeps the nearest level the settings page offers (ERROR or WARNING, like
+# PaaS and the HA add-on) and says so; --set refuses another level before anything is written.
+log_case() (
+  set -e
+  local stored=$1 want=$2 home=$work/log-$1-$2
+  local env=$home/.config/litellm/litellm.env unit=$home/.config/containers/systemd/litellm.container
+  local state=$home/.local/state/woow-quadlet/litellm
+  mkdir -p "${env%/*}" "${unit%/*}" "$state"
+  grep -v '^LITELLM_LOG=' "$pkg/config/litellm.env.example" >"$env"
+  [[ $stored == none ]] || echo "LITELLM_LOG=$stored" >>"$env"
+  chmod 600 "$env"
+  echo previous >"$unit"
+  sha256sum "$unit" >"$state/manifest"
+  if [[ $want == refused ]]; then
+    cp "$env" "$home/env-before"
+    if env -i HOME="$home" PATH="$work/bin:/usr/bin:/bin" TMPDIR="$home" UNIT="$unit" FAIL=none SMOKE_FORCE_FAIL=0 \
+      "$pkg/scripts/install.sh" --no-start --no-pull --set "LITELLM_LOG=$stored" >"$home/output" 2>&1; then
+      return 1
+    fi
+    cmp -s "$env" "$home/env-before" && grep -q -- '--set LITELLM_LOG: only ERROR or WARNING' "$home/output"
+    return
+  fi
+  env -i HOME="$home" PATH="$work/bin:/usr/bin:/bin" TMPDIR="$home" UNIT="$unit" FAIL=none SMOKE_FORCE_FAIL=0 \
+    "$pkg/scripts/install.sh" --no-start --no-pull >"$home/output" 2>&1
+  [[ $(grep -c '^LITELLM_LOG=' "$env") == 1 ]] && grep -qx "LITELLM_LOG=$want" "$env"
+  grep -qx "Environment=LITELLM_LOG=$want" "$unit"
+  if [[ $stored == "$want" ]]; then
+    if grep -q 'is no longer offered' "$home/output"; then return 1; fi
+  else
+    local shown=$stored
+    [[ $stored != none ]] || shown='<not set>'
+    grep -qF "LITELLM_LOG=$shown is no longer offered" "$home/output"
+  fi
+)
+for pair in CRITICAL:ERROR INFO:WARNING DEBUG:WARNING none:WARNING ERROR:ERROR WARNING:WARNING DEBUG:refused; do
+  set +e
+  log_case "${pair%%:*}" "${pair#*:}"
+  status=$?
+  set -e
+  if ((status)); then echo "FAIL log level ${pair}"; failed=$((failed+1)); else echo "PASS log level ${pair}"; fi
+done
 echo "package-dir: $failed failed"
 ((failed == 0))

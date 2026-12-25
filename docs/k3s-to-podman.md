@@ -265,7 +265,7 @@ Every construct in `k8s/00-namespace.yaml` through `k8s/05-cloudflared.yaml`. "â
 |---|---|
 | `STORE_MODEL_IN_DB: "True"` | `Environment=STORE_MODEL_IN_DB=True` |
 | `LITELLM_MODE: "PRODUCTION"` | `Environment=LITELLM_MODE=PRODUCTION` |
-| `LITELLM_LOG: "INFO"` | `Environment=LITELLM_LOG=INFO` |
+| `LITELLM_LOG: "INFO"` | `Environment=LITELLM_LOG=WARNING` (the package offers `ERROR` or `WARNING` only; `scripts/install.sh` saves an older `INFO` as `WARNING`) |
 | `DISABLE_SCHEMA_UPDATE: "true"` | `Environment=DISABLE_SCHEMA_UPDATE=false` â€” same inversion |
 | `DATABASE_URL` (from Secret) | From the env file |
 | `LITELLM_MASTER_KEY` (from Secret) | From the env file |

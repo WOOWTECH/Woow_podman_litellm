@@ -121,7 +121,7 @@ scripts/install.sh --port 4000                      # --bind / --set are the oth
 2. **Settings**: creates the 0600 env file from the example if needed, applies `--port/--bind/--set`
    to a private copy.
 3. **Validation of the values**: the bind must be an IPv4 address (a non-loopback one is warned
-   about), the port a TCP port, the log level one of the five, the master key `sk-`-prefixed. A
+   about), the port a TCP port, the log level `ERROR` or `WARNING` (an older `INFO` or `DEBUG` is saved as `WARNING`, `CRITICAL` as `ERROR`, with a warning), the master key `sk-`-prefixed. A
    `pgdata` volume that exists without its password secret, or without its salt secret, aborts.
 4. **Guards**: a container named `litellm` or `litellm-postgres` that Quadlet does not manage
    aborts with the `podman rename` command to keep it for rollback (Quadlet starts containers with

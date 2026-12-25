@@ -112,8 +112,19 @@ for kv in "${sets[@]}"; do
   [[ $kv == *=* ]] || ql_die "--set wants KEY=VALUE, got '$kv'"
   grep -q "^${kv%%=*}=" "$EXAMPLE" || ql_die "--set: ${kv%%=*} is not a setting of ${EXAMPLE##*/}"
   case ${kv%%=*} in *_KEY|*_PASSWORD) ql_die "--set ${kv%%=*}: put credentials in $ENV_FILE (0600), not on the command line" ;; esac
+  if [[ ${kv%%=*} == LITELLM_LOG && ${kv#*=} != ERROR && ${kv#*=} != WARNING ]]; then
+    ql_die "--set LITELLM_LOG: only ERROR or WARNING (more verbose levels write request data into the log)"
+  fi
   setenv "${kv%%=*}" "${kv#*=}"
 done
+# Log level: an env file of an older package may hold CRITICAL, INFO or DEBUG (or no LITELLM_LOG at all). Keep the
+# nearest level the settings page offers, and say so (scripts/render-args.sh litellm_log_level).
+old_level=$(sed -n 's/^LITELLM_LOG=//p' "$envsrc" | tail -n 1)
+new_level=$(litellm_log_level "$old_level")
+if [[ $new_level != "$old_level" ]] || ! grep -q '^LITELLM_LOG=' "$envsrc"; then
+  setenv LITELLM_LOG "$new_level"
+  ql_warn "LITELLM_LOG=${old_level:-<not set>} is no longer offered (it may write request data into the log); saved $new_level instead"
+fi
 if ! grep -q '^LITELLM_UI_USERNAME=' "$envsrc"; then setenv LITELLM_UI_USERNAME admin; fi
 if ! grep -q '^LITELLM_UI_PASSWORD=' "$envsrc"; then setenv LITELLM_UI_PASSWORD ''; fi
 # Settings added later: an older env file gets the value that keeps its earlier behaviour.
@@ -130,7 +141,6 @@ PORT=$(ql_env_get LITELLM_PORT)
 ql_assert_match LITELLM_BIND "$BIND" '(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}'
 ql_assert_match LITELLM_PORT "$PORT" '[1-9][0-9]{0,4}'
 ((PORT <= 65535)) || ql_die "LITELLM_PORT=$PORT is not a TCP port"
-ql_assert_match LITELLM_LOG "$(ql_env_get LITELLM_LOG)" 'DEBUG|INFO|WARNING|ERROR|CRITICAL'
 ql_assert_match LITELLM_UI_USERNAME "$(ql_env_get LITELLM_UI_USERNAME)" '[A-Za-z0-9._-]+'
 if [[ $BIND == 0.0.0.0 ]]; then
   ql_warn "LITELLM_BIND=0.0.0.0: the /v1 API and the Admin UI are reachable from every network; prefer a reverse proxy"

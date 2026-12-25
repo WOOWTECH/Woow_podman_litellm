@@ -226,7 +226,7 @@ try:
             check(value == {'set': False}, f'{field["key"]}: a fresh secret reads {value}')
         elif field['type'] == 'env_list':
             check(value == [], f'{field["key"]}: {value}')
-        elif 'default' in field and field['key'] not in ('log_level', 'api_docs', 'ui_session_duration', 'spend_logs_retention'):
+        elif 'default' in field:
             check(value == field['default'], f'{field["key"]}: example {value!r} differs from default {field["default"]!r}')
     print(f'app-settings: ok: get ({len(FIELDS)} fields, {len(ACTIONS)} actions, version {answer["package_version"]})')
 
@@ -236,21 +236,20 @@ try:
     duration = next(f for f in answer['fields'] if f['key'] == 'ui_session_duration')
     check(duration['type'] == 'select' and [o['value'] for o in duration['options']] ==
           [f'{h}h' for h in range(1, 25)], 'must offer all whole-hour session lengths')
-    # The environment template seeds *new* installations. Missing keys on a legacy
-    # installation must agree with scripts/render-args.sh, not the new template.
+    # config/settings.json defaults are the fresh-install values of the example (Cockpit parity freshTarget).
+    log_level = next(f for f in answer['fields'] if f['key'] == 'log_level')
+    check([o['value'] for o in log_level['options']] == ['ERROR', 'WARNING'],
+          'the log level must offer ERROR and WARNING only, like PaaS and the HA add-on')
+    # A stored level of an older package reads as a problem until install.sh moves it (never silently relabelled).
     fresh = env_path.read_bytes()
-    legacy = [line for line in fresh.splitlines(keepends=True)
-              if not line.startswith((b'LITELLM_API_DOCS=', b'LITELLM_UI_SESSION_DURATION=',
-                                      b'LITELLM_SPEND_LOGS_RETENTION=', b'LITELLM_LOG='))]
-    for extra in (b'', b'LITELLM_LOG=INFO\\n'):
-        payload = b''.join(legacy) + b'\\n' + extra
-        env_path.write_bytes(payload)
+    for old_level in (b'CRITICAL', b'INFO', b'DEBUG'):
+        payload = b''.join(line for line in fresh.splitlines(keepends=True) if not line.startswith(b'LITELLM_LOG='))
+        env_path.write_bytes(payload + b'LITELLM_LOG=' + old_level + b'\n')
         code, old, _ = settings('get')
-        check(code == 0 and not old.get('problems'), 'could not read legacy settings')
-        for key, expected in (('ui_session_duration', '24h'), ('spend_logs_retention', '90d'),
-                              ('api_docs', True), ('log_level', 'INFO')):
-            check(old['values'][key] == expected, f'{key}: missing legacy key got a new-install default')
-        check(env_path.read_bytes() == payload, 'get updated legacy env')
+        check(code == 0 and old['values']['log_level'] == old_level.decode()
+              and old.get('problems', {}).get('log_level') == 'not-an-option',
+              f'LITELLM_LOG={old_level.decode()}: expected a not-an-option problem, got {old.get("problems")}')
+        check(env_path.read_bytes() == payload + b'LITELLM_LOG=' + old_level + b'\n', 'get rewrote the env file')
     env_path.write_bytes(fresh)
     # Refusals: exit 1, one JSON line, nothing stored, nothing started.
     before = env_path.read_bytes()
@@ -402,22 +401,28 @@ render_config "$2" "$3"
           f'the check is off, yet config.yaml has {breach_keys(config)}')
     # An env file from before these settings renders today's behaviour; a bad hand-edited value stops the render.
     older = work / 'older.env'
-    older.write_text(''.join(('LITELLM_LOG=INFO' if line.startswith('LITELLM_LOG=') else line) + '\n' for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
+    older.write_text(''.join(('LITELLM_LOG=ERROR' if line.startswith('LITELLM_LOG=') else line) + '\n' for line in ENV_EXAMPLE.read_text(encoding='utf-8').splitlines()
                              if not line.startswith(('LITELLM_UI_SESSION_DURATION=', 'LITELLM_SPEND_LOGS_RETENTION=',
                                                      'LITELLM_API_DOCS=', 'LITELLM_PASSWORD_BREACH_CHECK='))),
                      encoding='utf-8')
     (unit, config), _ = render(older, 'older')
     check('Environment=DOCS_URL=/docs' in unit and 'Environment=LITELLM_UI_SESSION_DURATION=24h' in unit
-          and 'Environment=LITELLM_LOG=INFO' in unit,
+          and 'Environment=LITELLM_LOG=ERROR' in unit,
           'an older env file does not render the earlier defaults')
     check('  maximum_spend_logs_retention_period: "90d"' in config and not breach_keys(config),
           'an older env file changes the retention or sets the breached-password check')
     for bad in ('LITELLM_API_DOCS=maybe', 'LITELLM_UI_SESSION_DURATION=48h', 'LITELLM_SPEND_LOGS_RETENTION=forever',
-                'LITELLM_PASSWORD_BREACH_CHECK=yes'):
+                'LITELLM_PASSWORD_BREACH_CHECK=yes', 'LITELLM_LOG=INFO', 'LITELLM_LOG=DEBUG', 'LITELLM_LOG=CRITICAL'):
         broken = work / 'broken.env'
         broken.write_text(older.read_text(encoding='utf-8') + bad + '\n', encoding='utf-8')
         rendered, error = render(broken, 'broken')
         check(rendered is None and bad.split('=')[0] in error, f'{bad} was rendered: {error[-300:]}')
+    mapping = subprocess.run(['bash', '-c', '. "$1/scripts/lib/quadlet-lib.sh"; . "$1/scripts/render-args.sh"; '
+                              'for v in CRITICAL ERROR WARNING INFO DEBUG ""; do printf "%s=%s\\n" "$v" "$(litellm_log_level "$v")"; done',
+                              'map', str(REPO)], capture_output=True, encoding='utf-8', timeout=60)
+    check(mapping.returncode == 0 and mapping.stdout.splitlines() ==
+          ['CRITICAL=ERROR', 'ERROR=ERROR', 'WARNING=WARNING', 'INFO=WARNING', 'DEBUG=WARNING', '=WARNING'],
+          f'litellm_log_level: {mapping.stdout!r} {mapping.stderr[-300:]!r}')
     print('app-settings: ok: install.sh renders the stored settings (unit and config.yaml)')
 
     # Every variable the unit sets (either API docs value) and every secret it injects is refused by env_vars.

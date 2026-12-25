@@ -45,13 +45,13 @@ Cockpit finds the checkout through `~/.config/litellm/package-dir`. A normal ins
 | --- | --- | --- | --- |
 | Admin UI user | `LITELLM_UI_USERNAME` | `admin` | installer re-run; signs out every Admin UI session |
 | Admin UI session length | `LITELLM_UI_SESSION_DURATION` | `4h` (1h-24h) | installer re-run; later sign-ins |
-| Log level | `LITELLM_LOG` | `WARNING` | installer re-run |
+| Log level | `LITELLM_LOG` | `WARNING` (`ERROR` or `WARNING` only) | installer re-run |
 | Spend log retention | `LITELLM_SPEND_LOGS_RETENTION` | `30d` | installer re-run (rendered into `config.yaml`) |
 | Breached-password check | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | installer re-run; only `false` is written into `config.yaml`, on leaves LiteLLM's own setting |
 | API docs (`/docs`) | `LITELLM_API_DOCS` | `false` | installer re-run; off = `/docs`, `/redoc`, `/openapi.json` answer 404 |
 | Custom environment variables | `~/.config/litellm/litellm-extra.env` | empty | LiteLLM restart |
 
-These defaults apply to new installations. Upgrades preserve explicit values. Older environment files without session, retention or API docs settings retain the previous behavior of 24 hours, 90 days and enabled docs respectively. Back up any usage records you need before shortening retention.
+These defaults apply to new installations and are also the defaults in `config/settings.json`, which the settings page shows. Upgrades preserve explicit values. Older environment files without session, retention or API docs settings get 24 hours, 90 days and enabled docs written in by the installer, so they keep their previous behavior. A log level of an older package moves to the nearest offered one: `INFO` and `DEBUG` become `WARNING`, `CRITICAL` becomes `ERROR`. Back up any usage records you need before shortening retention.
 
 The page applies with `scripts/install.sh --no-pull` (no image build or pull), which restarts LiteLLM, or starts it when it was stopped, like any installer run; it is unavailable for about a minute. A change of the custom variables alone only restarts a running LiteLLM: a stopped one reads them at its next start. Custom variables cannot override what the package manages (database, keys, Admin UI user, API docs, `WOOW_*`, `PRISMA_*` and more); keep keys out of them. Port, bind address and CPU/memory limits are not on the page; rotate the master key and the UI password with `scripts/rotate-secrets.sh` (the salt key is never rotated); models, provider keys and ChatGPT subscriptions stay in the LiteLLM UI (`/ui`, `/woow/chatgpt`). See [CHANGELOG.md](CHANGELOG.md).
 
@@ -64,6 +64,8 @@ Use the service owner's account. Confirm that the service is healthy, a recovery
 For the hourly sign-in menu, start from `12de2a3622daae78a39f78872a89df9efed9e3ab` (`package-2026-12-15.2`). Use a reviewed successor whose first parent is `c8c2cb2653a774c3d9551e54689fdeb5dda91e33` (`package-2026-12-17`). That base release has the menu but its tool cannot make this switch. Only this command, its test, both READMEs and the changelog may differ from the base. Use the successor's full commit ID as `TARGET`.
 
 The check and switch stop if the saved sign-in duration, log level or retention period is outside the menu. Review the named field before proceeding. The tool never converts settings or fills in missing keys. For absent settings, Cockpit continues to display 24h, INFO, 90d and API docs enabled. The new installation defaults apply only to new installs. Rollback uses the original receipt and leaves the environment untouched.
+
+The release that offers only `ERROR` and `WARNING` as log levels is not a switch target: update to it with `scripts/upgrade.sh`, which also moves a stored `INFO`, `DEBUG` or `CRITICAL`.
 
 For the retention label update, the installed checkout must be `12782f8a65fb59482cd08bba0f7f6e8a6da85b8a` (package-2026-12-14). Use a reviewed release that includes the updated switch tool. The earlier `package-2026-12-15` contains the new label but its switch tool cannot perform this transition. The tool verifies the exact settings file from that package. All seven fields, the five retention choices and the 90-day default stay in place.
 

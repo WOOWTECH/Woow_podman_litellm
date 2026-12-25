@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- 記錄等級只提供 `ERROR`、`WARNING`（與 PaaS、HA 外掛相同；更詳細的等級會把請求內容寫進記錄）。更新後第一次執行 `scripts/install.sh`（含 `scripts/upgrade.sh`、設定頁套用）時，原本的 `INFO`、`DEBUG` 或缺少 `LITELLM_LOG` 改成 `WARNING`，`CRITICAL` 改成 `ERROR`，並寫進 `~/.config/litellm/litellm.env`、在安裝紀錄留下一行警告；`--set LITELLM_LOG=` 只接受這兩個值。等級改變時 LiteLLM 會重新啟動一次。
+- `config/settings.json` 的預設值改成和 `config/litellm.env.example`（全新安裝的實際值）相同：記錄等級 `WARNING`、用量紀錄保留期間 `30d`、API 說明頁關閉、後台登入有效時間 `4h`。舊環境檔缺鍵時，安裝程式仍補入 24 小時、90 天和開啟（`scripts/render-args.sh`），不會因此改變既有主機的行為。這一版只能用 `scripts/upgrade.sh` 更新，不支援 `scripts/cockpit-source.py` 單獨切換設定頁來源。
+
 - 支援從 `package-2026-12-15.2` 單獨切換至含新版工具的後台登入時數選單。切換前核對 `package-2026-12-17` 的產品內容及現有選單值，保留舊設定與缺鍵行為，並可用收據退回原目錄。
 
 - 支援從 package-2026-12-14 單獨更新 Cockpit 的「用量紀錄保留期間」欄名及說明。切換工具比對已發行的設定檔與原安裝來源，保留原選項、預設值、服務和備份排程。可用本次收據退回原目錄。
