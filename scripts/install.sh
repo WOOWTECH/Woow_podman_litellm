@@ -218,10 +218,10 @@ fi
 
 # ---- 5. images and secrets, before any unit changes (a pull never runs inside a start timeout)
 if [[ $DRY != 1 && $no_pull == 0 ]]; then
-  old_image=$(podman image inspect --format '{{.Id}}' localhost/woow-litellm:1.104.0-0.3.16 2>/dev/null || true)
-  podman build -t localhost/woow-litellm:1.104.0-0.3.16 -f "$REPO/image/Dockerfile" "$REPO/image" \
+  old_image=$(podman image inspect --format '{{.Id}}' localhost/woow-litellm:1.104.0-0.3.22 2>/dev/null || true)
+  podman build -t localhost/woow-litellm:1.104.0-0.3.22 -f "$REPO/image/Dockerfile" "$REPO/image" \
     || ql_die "LiteLLM image build failed; nothing was installed"
-  new_image=$(podman image inspect --format '{{.Id}}' localhost/woow-litellm:1.104.0-0.3.16)
+  new_image=$(podman image inspect --format '{{.Id}}' localhost/woow-litellm:1.104.0-0.3.22)
   [[ $new_image == "$old_image" ]] || image_changed=1
 fi
 if ((no_pull)); then

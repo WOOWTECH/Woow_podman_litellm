@@ -21,7 +21,7 @@ StartLimitBurst=5
 [Container]
 ContainerName=litellm
 # Built locally from the pinned 1.104.0 non-root image, reviewed HA patches and PaaS plugin.
-Image=localhost/woow-litellm:1.104.0-0.3.16
+Image=localhost/woow-litellm:1.104.0-0.3.22
 Pull=never
 Network=litellm.network
 PublishPort=@@LITELLM_BIND@@:@@LITELLM_PORT@@:4000
@@ -72,6 +72,12 @@ Environment=WOOW_FORWARD_RETRY_AFTER=true
 Environment=WOOW_UPSTREAM_TIMEOUT_STATUS=504
 Environment=WOOW_USAGE_LIMIT_COOLDOWN_MAX_SECONDS=900
 Environment=WOOW_UNPRICED_MODEL_MODE=warn
+# Plugin 0.3.18: a health check runs without the deployment's own prices, so it cannot write them
+# into LiteLLM's shared price of the backend model (on, as in the PaaS chart and the HA add-on).
+Environment=WOOW_HEALTH_PRICE_GUARD=on
+# Plugin 0.3.22: the budget estimate also counts a request whose tool_choice is not the OpenAI
+# function shape, instead of reserving the model's whole input window (on, as in PaaS and HA).
+Environment=WOOW_BUDGET_TOOL_CHOICE_COUNT=on
 # API docs (LITELLM_API_DOCS, like the PaaS chart's litellm.apiDocs): scripts/render-args.sh
 # renders the next line as DOCS_URL=/docs (Swagger UI at /docs, ReDoc at /redoc, /openapi.json)
 # or as NO_DOCS, NO_REDOC and NO_OPENAPI=True (all three answer 404). "/" goes to /ui either way.

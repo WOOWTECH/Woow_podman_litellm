@@ -2,7 +2,7 @@
 
 [繁體中文](README_zh-TW.md)
 
-This package runs LiteLLM **1.104.0** and PostgreSQL **17.11** as two rootless Quadlet services. The proxy image is built from the [pinned upstream image](image/Dockerfile), the reviewed HA compatibility patches, and the Woow plugin copied from PaaS chart **0.3.16**. See [alignment and provenance](docs/alignment.md).
+This package runs LiteLLM **1.104.0** and PostgreSQL **17.11** as two rootless Quadlet services. The proxy image is built from the [pinned upstream image](image/Dockerfile), the reviewed HA compatibility patches, and the Woow plugin copied from PaaS chart **0.3.22**. See [alignment and provenance](docs/alignment.md).
 
 The Admin UI at `/ui` owns models, providers, virtual keys, budgets and teams. The shipped `config.yaml` has an empty model list. ChatGPT subscription sign-in at `/woow/chatgpt` supports multiple accounts and stores their tokens in PostgreSQL; runtime token files live on tmpfs. No provider credential is required to install.
 
@@ -18,7 +18,7 @@ scripts/install.sh
 tests/smoke.sh
 ```
 
-The installer builds `localhost/woow-litellm:1.104.0-0.3.16` locally, pulls the digest-pinned PostgreSQL image, creates the secrets, and starts the services. On the first boot it prepares the Woow database tables and salt copy, runs Prisma migrations, revokes old dashboard sessions when credentials changed, restores ChatGPT account files from the database, then opens port 4000. A failed preparation or migration keeps the proxy unavailable.
+The installer builds `localhost/woow-litellm:1.104.0-0.3.22` locally, pulls the digest-pinned PostgreSQL image, creates the secrets, and starts the services. On the first boot it prepares the Woow database tables and salt copy, runs Prisma migrations, revokes old dashboard sessions when credentials changed, restores ChatGPT account files from the database, then opens port 4000. A failed preparation or migration keeps the proxy unavailable.
 
 Default binding is `127.0.0.1:4000`. Change it through `~/.config/litellm/litellm.env` or `scripts/install.sh --bind <IP> --port <PORT>`. The local URL is `http://127.0.0.1:4000/ui`; its bootstrap user defaults to `admin` and its independent password is stored in the Podman secret `litellm-ui-password`. The API master key is a separate secret. Do not post credentials in tickets or chats. A public endpoint needs a separate TLS reverse proxy and access policy.
 
@@ -26,11 +26,11 @@ Default binding is `127.0.0.1:4000`. Change it through `~/.config/litellm/litell
 
 | Area | Podman implementation |
 | --- | --- |
-| LiteLLM and patches | 1.104.0 digest-pinned base plus the HA 0.1.15 reviewed compatibility and security patch chain |
-| Woow plugin | PaaS 0.3.16 shared nine files, byte-checked against the lock; extra session revocation module |
+| LiteLLM and patches | 1.104.0 digest-pinned base plus the HA 0.1.16 reviewed compatibility and security patch chain |
+| Woow plugin | PaaS 0.3.22 shared eleven files, byte-checked against the lock; extra session revocation module |
 | ChatGPT subscriptions | Browser and device login, multi-account routing, DB-backed account tokens and tmpfs runtime files |
 | API and UI | `/v1`, `/ui`, `/woow/chatgpt`, `/docs` (can be turned off); admin authentication and HttpOnly UI cookie hardening |
-| Usage and error handling | 90-day spend log retention (a setting), no prompt/response spend logging, SSE keepalive, bounded request size, timeout and retry hints, budget and usage limit handling |
+| Usage and error handling | 90-day spend log retention (a setting), no prompt/response spend logging, SSE keepalive, bounded request size, timeout and retry hints, budget and usage limit handling; health checks do not change LiteLLM's shared prices |
 | Database | PostgreSQL 17.11, one named volume for data; a systemd timer runs `scripts/backup.sh --daily` at 19:00 UTC and keeps seven daily dumps |
 
 The PaaS operator, tenant plans, Kubernetes NetworkPolicy, Cloudflare ingress, and its separate management MCP service are platform components. This single-host package exposes no ingress or MCP service automatically. The LiteLLM Admin UI can configure model providers and MCP connections supported by LiteLLM.
@@ -91,6 +91,8 @@ python3 -I -B scripts/cockpit-source.py --rollback "$ID"
 Verify the previous path and guide. This restores the pointer only. A receipt is valid for the exact pointer it published. Rolling back one update does not reactivate an older receipt. Keep both directories and the receipts under `~/.local/state/litellm/cockpit-source/`. If any command fails, check the pointer, receipt and active jobs before proceeding. Never overwrite a conflicting change or remove a lock to force a retry.
 
 ## Upgrade and data
+
+To move from `1.104.0-0.3.16` to `1.104.0-0.3.22`, run `scripts/upgrade.sh` from a separate checkout of the new version. It builds the new local image and restarts LiteLLM with it. The old `localhost/woow-litellm:1.104.0-0.3.16` image is kept for rollback; remove it with `podman rmi` once the new version is accepted. `scripts/cockpit-source.py` cannot switch to this version.
 
 `scripts/upgrade.sh` creates a `pg_dump` before changing the proxy. A pre-existing PostgreSQL **16** volume is deliberately rejected by `scripts/install.sh`: PostgreSQL 17 cannot read a PostgreSQL 16 data directory. Export that database with the old package and restore it into a new PostgreSQL 17 volume, preserving the original `LITELLM_SALT_KEY`. Do not remove the original volume until an independently stored dump has been checked. See [migration instructions](docs/alignment.md#postgresql-16-to-17).
 

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-本套件以 rootless Podman Quadlet 執行 LiteLLM **1.104.0** 與 PostgreSQL **17.11**。代理映像由固定 digest 的上游 non-root 版本、HA add-on 0.1.15 的相容性及安全修補、PaaS Chart 0.3.16 的 Woow plugin 建置。來源與功能差異見[對齊紀錄](docs/alignment.md)。
+本套件以 rootless Podman Quadlet 執行 LiteLLM **1.104.0** 與 PostgreSQL **17.11**。代理映像由固定 digest 的上游 non-root 版本、HA add-on 0.1.16 的相容性及安全修補、PaaS Chart 0.3.22 的 Woow plugin 建置。來源與功能差異見[對齊紀錄](docs/alignment.md)。
 
 模型、供應商憑證、虛擬金鑰與預算在 `/ui` 管理，設定檔不預載任何模型。`/woow/chatgpt` 支援 ChatGPT 多帳號瀏覽器或裝置登入；帳號資料存 PostgreSQL，運作中的 token 檔位於 tmpfs。安裝時不需先提供 OpenRouter 金鑰。
 
@@ -18,7 +18,7 @@ scripts/install.sh
 tests/smoke.sh
 ```
 
-安裝程式在本機建置 `localhost/woow-litellm:1.104.0-0.3.16`，拉取固定 digest 的 PostgreSQL 映像，建立 Podman secrets，然後啟動服務。首次啟動依序建立 Woow 資料表與 salt 複本、執行 Prisma migration、處理舊管理員 session、從資料庫還原 ChatGPT token，再開放 4000 埠。前置步驟失敗時代理不會開放服務。
+安裝程式在本機建置 `localhost/woow-litellm:1.104.0-0.3.22`，拉取固定 digest 的 PostgreSQL 映像，建立 Podman secrets，然後啟動服務。首次啟動依序建立 Woow 資料表與 salt 複本、執行 Prisma migration、處理舊管理員 session、從資料庫還原 ChatGPT token，再開放 4000 埠。前置步驟失敗時代理不會開放服務。
 
 預設網址：`http://127.0.0.1:4000/ui`，帳號預設 `admin`，獨立的 UI 密碼存於 Podman secret `litellm-ui-password`；API master key 是另一個 secret。請勿把憑證貼到對話或工單。對外開放須另外配置 TLS 反向代理與存取控制。API 為 `/v1`，ChatGPT 帳號管理為 `/woow/chatgpt`。
 
@@ -80,6 +80,8 @@ python3 -I -B scripts/cockpit-source.py --rollback "$ID"
 核對原路徑與原說明。回退僅還原目錄指標。收據只適用於該次建立的指標，退回一版後更早的收據不會重新生效。請保留新舊目錄及 `~/.local/state/litellm/cockpit-source/` 下的收據。若命令失敗，先查明指標、收據及在途作業。不要覆寫其他人的變更或刪鎖重試。
 
 ## 升級與資料保護
+
+從 `1.104.0-0.3.16` 升到 `1.104.0-0.3.22`，請把新版另外取出到一個目錄，從那裡執行 `scripts/upgrade.sh`。它會建置新的本機映像並用新映像重新啟動 LiteLLM。舊的 `localhost/woow-litellm:1.104.0-0.3.16` 映像保留供回退，新版驗收後再用 `podman rmi` 移除。這一版不能用 `scripts/cockpit-source.py` 切換。
 
 ```bash
 scripts/backup.sh

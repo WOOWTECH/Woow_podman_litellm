@@ -24,7 +24,7 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 APP=litellm
 UNITS=(litellm-postgres.service litellm.service)
 KEEP_SNAPSHOTS=5
-LOCAL_IMAGE=localhost/woow-litellm:1.104.0-0.3.16
+LOCAL_IMAGE=localhost/woow-litellm:1.104.0-0.3.22
 
 backup=1
 while (($#)); do

@@ -1,17 +1,18 @@
-# LiteLLM source alignment (2026-11-08)
+# LiteLLM source alignment (2026-12-25)
 
 This Podman package was compared with:
 
-- Gitea `woow-paas/woow-paas-charts` main `cbe71358fafb26fb46af79efd2dbc3c87293c64e`, `charts/litellm` Chart 0.3.16, appVersion 1.104.0.
-- GitHub `WOOWTECH/Woow_ha_litellm` main `cf009e3e9909ece9b82d0649c2877c539e02d300`, add-on 0.1.15.
-- The HA plugin lock names Gitea commit `b3e8371487794d8531d1b5c01f11969088cd166d`; all nine listed plugin files match this package's `image/plugin/` by SHA-256. PaaS main also contains the same files byte for byte. `woow_revoke_ui_sessions.py` is a tenth PaaS-only file included here.
+- Gitea `woow-paas/woow-paas-charts` commit `d6932b8d60b9717beee0f075ff45e11cf71715a7`, `charts/litellm` Chart 0.3.22, appVersion 1.104.0. Merged main `0837ac05` has the same chart files apart from one test.
+- GitHub `WOOWTECH/Woow_ha_litellm` main `7ca42756e993209ef498a956c21857557e59703b`, add-on 0.1.16, for the image patch chain. Its plugin copy is still at chart 0.3.16; the HA sync to 0.3.22 was not merged when this was written.
+- `image/plugin.lock.json` lists the eleven plugin files shared with the HA add-on, all byte-identical to the PaaS commit above. `woow_revoke_ui_sessions.py` is a twelfth PaaS-only file included here; it did not change since 0.3.16.
 
 | Area | Podman implementation | Source |
 | --- | --- | --- |
 | Proxy version | 1.104.0 non-root upstream image by digest, with locally built overlay | HA `litellm/Dockerfile`, PaaS `Chart.yaml` |
 | Compatibility/security patches | Eleven hash-guarded patch installers in the same order as HA | HA `litellm/patches/`, `litellm/Dockerfile` |
 | Python dependency repair | Hash-locked `multidict` 6.9.1 wheel overlay | PaaS `paas-odoo-ci/litellm/overlay/` at `5c41784675314062fee49bc1f47ad61249b725df` |
-| Woow plugin | Exact nine locked files plus session revocation | PaaS `charts/litellm/files/`, HA `woow-plugin.lock.json` |
+| Woow plugin | Exact eleven locked files plus session revocation | PaaS `charts/litellm/files/`, HA `woow-plugin.lock.json` |
+| Health-check prices and budget estimate | `WOOW_HEALTH_PRICE_GUARD=on` and `WOOW_BUDGET_TOOL_CHOICE_COUNT=on` in the Quadlet unit | PaaS `sitecustomize.py` defaults (the chart sets neither variable) |
 | Models and keys | Empty `model_list`; Admin UI and PostgreSQL own tenant models and provider credentials | PaaS `templates/configmap.yaml` |
 | ChatGPT accounts | Multi-account login and routing; DB copy restored into tmpfs before HTTP starts; root-owned deployment flag baked into the Podman image and gated by `WOOW_CHATGPT_ENABLED` | PaaS `woow_chatgpt.py`, `woow_chatgpt_plugin.py`; HA subscription policy adapted for Podman |
 | Admin authentication | Independent master key and UI password, default username `admin`; session revocation and HttpOnly cookie hardening | PaaS `woow_revoke_ui_sessions.py`, `woow_ui_cookie_hardening.py` |
@@ -19,7 +20,9 @@ This Podman package was compared with:
 | Database | PostgreSQL 17.11 with one persistent volume; salt key copied into DB and checked on startup | PaaS `templates/scripts-configmap.yaml`, `postgresql.image` |
 | Backups | Daily host dump at 19:00 UTC, keep 7; upgrade takes a pre-migration dump | PaaS `backup` defaults, adapted for systemd |
 
-The PaaS image tag `20261024.0943` includes a separate `paas-odoo-ci` vendor bundle. This package uses the reviewed HA patch chain plus the PaaS hash-locked multidict repair on the same pinned upstream base. The nine shared plugin files are identical; this does **not** establish binary equivalence to that PaaS vendor image. The PaaS PostgreSQL image also contains pgvector, whereas this package uses the digest-pinned official PostgreSQL 17.11 image. No pgvector-dependent LiteLLM feature is configured here.
+The PaaS image tag recorded at the previous alignment, `20261024.0943`, includes a separate `paas-odoo-ci` vendor bundle. This package uses the reviewed HA patch chain plus the PaaS hash-locked multidict repair on the same pinned upstream base. The eleven shared plugin files are identical; this does **not** establish binary equivalence to that PaaS vendor image. The PaaS PostgreSQL image also contains pgvector, whereas this package uses the digest-pinned official PostgreSQL 17.11 image. No pgvector-dependent LiteLLM feature is configured here.
+
+Chart 0.3.19 to 0.3.22 also added PaaS-only options that are off by default and are not shipped here: explicit-only model names (`woow_explicit_models.py`), Google Workload Identity, the member response mask (`woow_member_mask.py`) and upstream cancel on disconnect (`woow_stream_cancel.py`), with their `sitecustomize.py` fragments. The 0.3.17 session duration and breached-password check are chart settings; this package already has both.
 
 PaaS-specific tenant provisioning, Kubernetes NetworkPolicy, public Cloudflare ingress, HA Supervisor integration, and the separate `mcp-litellm` management template are outside the single-host Podman package. MCP connections can be set up through LiteLLM, but this package does not deploy an MCP server.
 
