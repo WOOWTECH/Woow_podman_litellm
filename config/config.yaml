@@ -1,4 +1,4 @@
-# Aligned with woow-paas-charts charts/litellm 0.3.16 at cbe71358.
+# Aligned with woow-paas-charts charts/litellm 0.3.22 at d6932b8.
 # Models, provider credentials and budgets belong in the database and Admin UI.
 # A template: scripts/install.sh renders the double-at tokens (quadlet/render-vars) from
 # ~/.config/litellm/litellm.env through scripts/render-args.sh: LITELLM_SPEND_LOGS_RETENTION,

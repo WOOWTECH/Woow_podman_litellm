@@ -49,7 +49,8 @@ rendered_has() { # rendered_has <variant> <line>...: its rendered litellm.contai
 }
 rendered_has example 'Environment=NO_DOCS=True' 'Environment=NO_REDOC=True' 'Environment=NO_OPENAPI=True' \
   'Environment=LITELLM_LOG=WARNING' 'Environment=LITELLM_UI_SESSION_DURATION=4h' \
-  'EnvironmentFile=%h/.config/litellm/litellm-extra.env'
+  'EnvironmentFile=%h/.config/litellm/litellm-extra.env' \
+  'Environment=WOOW_HEALTH_PRICE_GUARD=on' 'Environment=WOOW_BUDGET_TOOL_CHOICE_COUNT=on'
 rendered_has fixture-lan 'Environment=DOCS_URL=/docs' 'Environment=LITELLM_UI_SESSION_DURATION=24h'
 rendered_has fixture-locked-down 'Environment=NO_DOCS=True' 'Environment=NO_REDOC=True' \
   'Environment=NO_OPENAPI=True' 'Environment=LITELLM_UI_SESSION_DURATION=4h' 'Environment=UI_USERNAME=gw-admin'

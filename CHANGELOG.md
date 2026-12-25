@@ -2,7 +2,26 @@
 
 本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。只改套件、不換映像的更新以日期區分。
 
-## Unreleased
+## 1.104.0-0.3.22（2026-12-25）
+
+對齊 PaaS chart 0.3.22（`d6932b8`）。LiteLLM 仍是 1.104.0，上游映像 digest 和 11 個映像修補不變（含 ChatGPT system 指令修補，先前的版本已內含）。
+
+### 修正（外掛，與 PaaS chart 同一份檔案）
+
+- 0.3.22：`tool_choice` 不是 OpenAI function 寫法的請求（例如 Claude 的 `{"type": "auto"}`、`any`、`tool`，或 `allowed_tools`、`custom`），預算預估不再把模型的整個輸入上限當成用量，有預算的金鑰不會因此被誤回 `429 budget_exceeded`。開關 `WOOW_BUDGET_TOOL_CHOICE_COUNT`，預設開啟。
+- 0.3.18：健康檢查（`/health`、背景檢查、後台「測試連線」）不再把某個部署自己設定的價格寫進共用價目，避免同一後端模型的其他部署用量金額被算錯。開關 `WOOW_HEALTH_PRICE_GUARD`，預設開啟。升級前已寫入的用量紀錄不會回頭更正。
+
+### 未納入
+
+- 0.3.19～0.3.22 的 PaaS 專用功能（指定名稱才能呼叫的模型、Google Workload Identity、會員回覆遮罩、斷線取消上游）。PaaS 上預設關閉，本套件不附這些檔案。
+- 0.3.17 的後台登入有效時間與密碼外洩檢查是 chart 設定，本套件原本就有這兩項。
+
+### 更新方式
+
+- 在另一個目錄取出新版，執行 `scripts/upgrade.sh`。它會先備份資料庫、建置 `localhost/woow-litellm:1.104.0-0.3.22`、重新啟動 LiteLLM；失敗時回復原本的單元與 `1.104.0-0.3.16` 映像。這一版不能用 `scripts/cockpit-source.py` 切換。
+- 舊映像不會自動刪除。新版驗收後可執行 `podman rmi localhost/woow-litellm:1.104.0-0.3.16`。
+
+### 套件變更（前一版映像之後累積，隨本版列出）
 
 - 記錄等級只提供 `ERROR`、`WARNING`（與 PaaS、HA 外掛相同；更詳細的等級會把請求內容寫進記錄）。更新後第一次執行 `scripts/install.sh`（含 `scripts/upgrade.sh`、設定頁套用）時，原本的 `INFO`、`DEBUG` 或缺少 `LITELLM_LOG` 改成 `WARNING`，`CRITICAL` 改成 `ERROR`，並寫進 `~/.config/litellm/litellm.env`、在安裝紀錄留下一行警告；`--set LITELLM_LOG=` 只接受這兩個值。等級改變時 LiteLLM 會重新啟動一次。
 - `config/settings.json` 的預設值改成和 `config/litellm.env.example`（全新安裝的實際值）相同：記錄等級 `WARNING`、用量紀錄保留期間 `30d`、API 說明頁關閉、後台登入有效時間 `4h`。舊環境檔缺鍵時，安裝程式仍補入 24 小時、90 天和開啟（`scripts/render-args.sh`），不會因此改變既有主機的行為。這一版只能用 `scripts/upgrade.sh` 更新，不支援 `scripts/cockpit-source.py` 單獨切換設定頁來源。

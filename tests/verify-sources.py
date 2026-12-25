@@ -6,8 +6,8 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 lock = json.loads((root / "image/plugin.lock.json").read_text())
-assert lock["source"]["commit"] == "b3e8371487794d8531d1b5c01f11969088cd166d"
-assert lock["source"]["chart_version"] == "0.3.16"
+assert lock["source"]["commit"] == "d6932b8d60b9717beee0f075ff45e11cf71715a7"
+assert lock["source"]["chart_version"] == "0.3.22"
 for name, entry in lock["files"].items():
     data = (root / "image/plugin" / name).read_bytes()
     assert hashlib.sha256(data).hexdigest() == entry["sha256"], name
