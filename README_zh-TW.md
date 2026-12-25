@@ -34,13 +34,13 @@ Cockpit 依 `~/.config/litellm/package-dir` 找到套件目錄。一般安裝會
 |---|---|---|---|
 | 後台帳號 | `LITELLM_UI_USERNAME` | `admin` | 重跑安裝程式；所有後台登入會被登出 |
 | 後台登入有效時間 | `LITELLM_UI_SESSION_DURATION` | `4h`（1h–24h） | 重跑安裝程式；之後的登入才適用 |
-| 記錄等級 | `LITELLM_LOG` | `WARNING` | 重跑安裝程式 |
+| 記錄等級 | `LITELLM_LOG` | `WARNING`（只提供 `ERROR`、`WARNING`） | 重跑安裝程式 |
 | 用量紀錄保留期間 | `LITELLM_SPEND_LOGS_RETENTION` | `30d` | 重跑安裝程式（寫進 `config.yaml`） |
 | 檢查密碼是否外洩 | `LITELLM_PASSWORD_BREACH_CHECK` | `true` | 重跑安裝程式；只有關閉時寫進 `config.yaml`，開啟時以 LiteLLM 自己的設定為準 |
 | API 說明頁（/docs） | `LITELLM_API_DOCS` | `false` | 重跑安裝程式；關閉時 /docs、/redoc、/openapi.json 回 404 |
 | 自訂環境變數 | `~/.config/litellm/litellm-extra.env` | 空 | 重新啟動 LiteLLM |
 
-這些預設值適用於全新安裝。升級保留原有值。舊環境檔若缺少登入時效、用量紀錄保留期間或 API 說明頁設定，仍分別沿用 24 小時、90 天和開啟。縮短保留期間前請先備份需要的用量紀錄。
+這些預設值適用於全新安裝，也是設定頁 `config/settings.json` 的預設值。升級保留原有值。舊環境檔若缺少登入時效、用量紀錄保留期間或 API 說明頁設定，安裝程式會補入 24 小時、90 天和開啟，維持原本的行為。舊版允許的記錄等級 `INFO`、`DEBUG` 會改成 `WARNING`，`CRITICAL` 改成 `ERROR`。縮短保留期間前請先備份需要的用量紀錄。
 
 設定頁以 `scripts/install.sh --no-pull` 套用（不建置、不拉取映像），和平常執行安裝程式一樣會重新啟動 LiteLLM（停止中的會被啟動），約一分鐘無法使用。只改自訂環境變數時只重新啟動正在執行的 LiteLLM，停止中的下次啟動才套用。自訂環境變數不能覆寫套件管理的變數（資料庫、金鑰、後台帳號、API 說明頁、`WOOW_`、`PRISMA_` 等），也請勿放金鑰。連接埠、綁定位址與 CPU／記憶體上限不在設定頁；master key 與後台密碼用 `scripts/rotate-secrets.sh` 更換（salt key 永不更換）；模型、供應商金鑰與 ChatGPT 訂閱在 LiteLLM 後台（`/ui`、`/woow/chatgpt`）設定。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -53,6 +53,8 @@ Cockpit 可以改讀新版設定程式、說明及變更紀錄，無須重新安
 若要將後台登入有效時間改為逐小時選單，原目錄須為 `12de2a3622daae78a39f78872a89df9efed9e3ab`（`package-2026-12-15.2`）。請使用第一父提交為 `c8c2cb2653a774c3d9551e54689fdeb5dda91e33`（`package-2026-12-17`）的已核准後續版本。該基底已有選單，但隨附的工具仍無法執行這次切換。後續版本只允許變更切換工具、對應測試、兩份 README 及變更紀錄。`TARGET` 請填入後續版本的完整提交 ID。
 
 如果現有的登入有效時間、記錄等級或用量紀錄保留期間不在選單內，檢查與切換都會停止。請先核對提示的欄位。工具不會轉換設定或補入缺鍵。原安裝缺鍵時，Cockpit 仍顯示 24h、INFO、90 天及開啟 API 說明頁。新安裝的預設值只適用於全新安裝。回退依原收據還原目錄指標，保留當時的環境檔內容。
+
+記錄等級只提供 `ERROR`、`WARNING` 的版本不能用這個工具切換，請用 `scripts/upgrade.sh` 更新；它也會把存著的 `INFO`、`DEBUG`、`CRITICAL` 換成可選的等級。
 
 更新「用量紀錄保留期間」欄名時，原目錄須為 `12782f8a65fb59482cd08bba0f7f6e8a6da85b8a`（package-2026-12-14）。請使用包含新版切換工具的已核准發行版。先前的 `package-2026-12-15` 已有新欄名，但隨附的工具尚不支援這次切換。新版會核對該版整份設定檔。原有七個欄位、五個天數選項及 90 天預設值都不變。
 

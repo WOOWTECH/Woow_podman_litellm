@@ -112,7 +112,7 @@ scripts/install.sh --port 4000                      # 另外兩個旋鈕是 --bi
    `systemctl --user` 有回應、cgroup v2；啟用 linger；取得每個應用的鎖。
 2. **設定**：需要時由範例建立 0600 的 env 檔，並把 `--port/--bind/--set` 套用在一份私有副本上。
 3. **值的驗證**：bind 必須是 IPv4（非 loopback 會警告）、port 必須是合法 TCP 埠、log level 必須是
-   五個之一、master key 必須以 `sk-` 開頭。若 `pgdata` volume 存在卻少了密碼 secret 或 salt secret，
+   `ERROR` 或 `WARNING`（舊版的 `INFO`、`DEBUG` 改成 `WARNING`、`CRITICAL` 改成 `ERROR` 並警告）、master key 必須以 `sk-` 開頭。若 `pgdata` volume 存在卻少了密碼 secret 或 salt secret，
    就中止。
 4. **防護**：若存在不受 Quadlet 管理、名為 `litellm` 或 `litellm-postgres` 的容器，中止並提供
    `podman rename` 指令以保留它供回復（Quadlet 以 `podman run --replace` 啟動容器，會把它刪掉）。

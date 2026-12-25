@@ -10,6 +10,18 @@
 #                                   and config/config.yaml
 #   render_config <envfile> <dir>   config/config.yaml rendered with those values -> <dir>, 0644
 
+# litellm_log_level <stored value>: the level an env file keeps. The settings page, the HA add-on and PaaS offer
+# ERROR and WARNING only (more verbose levels write request data into the log). A value of an older package moves
+# to the nearest offered level: CRITICAL -> ERROR; INFO, DEBUG or a missing key -> WARNING. Anything else is
+# printed unchanged, and render_args refuses it.
+litellm_log_level() {
+  case $1 in
+    CRITICAL) printf 'ERROR' ;;
+    INFO | DEBUG | '') printf 'WARNING' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 litellm_setting_defaults() {
   printf '%s\n' LITELLM_UI_SESSION_DURATION=24h LITELLM_SPEND_LOGS_RETENTION=90d \
     LITELLM_API_DOCS=true LITELLM_PASSWORD_BREACH_CHECK=true
@@ -18,6 +30,7 @@ litellm_setting_defaults() {
 render_args() {
   local kv session retention docs breach
   local -A value=()
+  ql_assert_match LITELLM_LOG "$(ql_env_get LITELLM_LOG '')" 'ERROR|WARNING'
   while IFS= read -r kv; do
     value[${kv%%=*}]=$(ql_env_get "${kv%%=*}" "${kv#*=}")
   done < <(litellm_setting_defaults)

@@ -61,7 +61,7 @@
         {"value": "23h", "label": "23 小時"},
         {"value": "24h", "label": "24 小時"}
       ],
-      "default": "24h",
+      "default": "4h",
       "required": true,
       "apply": "install",
       "env": "LITELLM_UI_SESSION_DURATION"
@@ -69,16 +69,13 @@
     {
       "key": "log_level",
       "label": "記錄等級",
-      "description": "LiteLLM 寫進「日誌」的詳細程度。ERROR 是 LiteLLM 建議的正式環境設定；INFO、DEBUG 會寫入較多請求細節（DEBUG 含請求內容），只在排查問題時使用。新安裝預設 WARNING。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
+      "description": "LiteLLM 寫進「日誌」的詳細程度：ERROR 只記錯誤；WARNING 另記警告（新安裝預設）。為了不把請求內容寫進記錄，不提供 INFO、DEBUG 等更詳細的等級。先前選了 INFO 或 DEBUG 的主機，更新套件後會改成 WARNING，選了 CRITICAL 的會改成 ERROR。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
       "type": "select",
       "options": [
-        {"value": "CRITICAL", "label": "CRITICAL（只記嚴重錯誤）"},
         {"value": "ERROR", "label": "ERROR（只記錯誤）"},
-        {"value": "WARNING", "label": "WARNING（另記警告）"},
-        {"value": "INFO", "label": "INFO（一般資訊）"},
-        {"value": "DEBUG", "label": "DEBUG（除錯模式）"}
+        {"value": "WARNING", "label": "WARNING（另記警告）"}
       ],
-      "default": "INFO",
+      "default": "WARNING",
       "required": true,
       "apply": "install",
       "env": "LITELLM_LOG"
@@ -95,7 +92,7 @@
         {"value": "180d", "label": "180 天"},
         {"value": "365d", "label": "365 天"}
       ],
-      "default": "90d",
+      "default": "30d",
       "required": true,
       "apply": "install",
       "env": "LITELLM_SPEND_LOGS_RETENTION"
@@ -114,7 +111,7 @@
       "label": "API 說明頁（/docs）",
       "description": "新安裝預設關閉。開啟時任何人都能看到 /docs、/redoc 的 API 說明頁與 /openapi.json（只列出端點，呼叫仍需金鑰）；關閉後這些頁面回 404。首頁（/）一律轉到管理介面。儲存後會重新執行安裝程式並重新啟動 LiteLLM（約一分鐘無法使用）。",
       "type": "boolean",
-      "default": true,
+      "default": false,
       "apply": "install",
       "env": "LITELLM_API_DOCS"
     },
