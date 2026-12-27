@@ -2,6 +2,12 @@
 
 本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。只改套件、不換映像的更新以日期區分。
 
+## 1.104.0-0.3.22（2026-12-27，對齊檢查 PaaS chart 0.3.23，映像不變）
+
+- 對照 PaaS chart 0.3.23（Gitea `woow-paas-charts` #393，合併提交 `f5ff8402`）：本套件附的 12 個外掛檔（`image/plugin/`：lock 裡的 11 個加 `woow_revoke_ui_sessions.py`）與 0.3.23 逐位元組相同，`image/plugin.lock.json` 不用改，映像、版號、設定都不變，已安裝的主機不用更新。
+- 0.3.23 只改會員回覆遮罩（`woow_member_mask.py`、`sitecustomize_member_mask.py`：會員回應再拿掉 `llm_provider-*`／`x-ratelimit-*` 標頭、`provider_specific_fields` 與上游回應 id）。這是 PaaS 專用、預設關閉的功能，本套件從 0.3.22 起就不附（見上一版「未納入」），這次也不加。HA add-on 同樣不附。
+- 紀錄在 `docs/alignment.md`「Chart 0.3.23 check」。
+
 ## 1.104.0-0.3.22（2026-12-27，套件更新：設定引擎 2.0.8，映像不變）
 
 - 設定引擎 2.0.8（與 Woow_cockpit `app-settings/` 逐位元組相同，測試釘選 SHA-256）：設定變更的 `try-restart` 回報成功後，再觀察服務 15 秒；服務在這段時間停止、失敗，或被 systemd 反覆重新啟動（例如新設定讓應用一啟動就結束），也算套用失敗並自動回退（2.0.7 看不到這種情況）。有服務重新啟動的套用因此多花約 15 秒。設定頁「等待重新啟動」的提示不再列出主機上沒有的服務，也不列計時器執行的一次性工作。從 2.0.5 升上來，一併帶入 2.0.6–2.0.7：首次安裝欄位的保護（2.0.6）、secret 還不存在時 `podman secret create` 不加 `--replace`（podman 4.9.3 會拒絕），以及背景套用失敗時把這次改過的 env 鍵改回原值並重新套用、頁面顯示「已回退」（2.0.7）。需要認得引擎 2.0.8 的 Cockpit（`BOUND_REPLAY_ENGINES` 含 2.0.8），請先更新 Cockpit 再更新這個套件。
