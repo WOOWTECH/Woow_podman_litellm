@@ -21,7 +21,7 @@ StartLimitBurst=5
 [Container]
 ContainerName=litellm
 # Built locally from the pinned 1.104.0 non-root image, reviewed HA patches and PaaS plugin.
-Image=localhost/woow-litellm:1.104.0-0.3.24
+Image=localhost/woow-litellm:1.104.0-0.3.22-r1
 Pull=never
 Network=litellm.network
 PublishPort=@@LITELLM_BIND@@:@@LITELLM_PORT@@:4000

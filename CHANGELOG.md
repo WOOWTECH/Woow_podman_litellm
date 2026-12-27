@@ -1,10 +1,10 @@
 # 變更紀錄
 
-本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。只改套件、不換映像的更新以日期區分。
+本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。PaaS chart 版本指外掛檔的來源 chart（`image/plugin.lock.json` 的 `chart_version`）。只改套件、不換映像的更新以日期區分。映像內容變了、但 LiteLLM 版本和外掛來源 chart 都沒變時（例如只改映像修補），在後面加修訂號 `-r<N>`（從 `-r1` 起），不借用還沒發行的 chart 版號。
 
-## 1.104.0-0.3.24（2026-12-27，候選：錯誤訊息遮罩修正，映像改變）
+## 1.104.0-0.3.22-r1（2026-12-27，候選：錯誤訊息遮罩修正，映像改變）
 
-> 版號後段 `0.3.24` 是預定的 PaaS chart 版號：PaaS 要在 `paas-odoo-ci` 換上同一份修補、建新映像、chart 改映像標籤後才會出 0.3.24。PaaS 若用了別的版號，合併前把這裡的版號一起改掉。
+> 外掛檔仍是 PaaS chart 0.3.22 的那一份，只有映像修補變了，所以用修訂號 `-r1`。PaaS 換上同一份修補要另外出 chart，版號由 PaaS 決定，跟這裡無關。
 
 ### 修正（映像修補，與 HA add-on 修補鏈同一份檔案）
 
@@ -14,7 +14,7 @@
 
 ### 更新方式
 
-- 在另一個目錄取出新版，執行 `scripts/upgrade.sh`。它會先備份資料庫、建置 `localhost/woow-litellm:1.104.0-0.3.24`、重新啟動 LiteLLM；失敗時回復原本的單元與 `1.104.0-0.3.22`（或 `1.104.0-0.3.16`）映像。這一版不能用 `scripts/cockpit-source.py` 切換。
+- 在另一個目錄取出新版，執行 `scripts/upgrade.sh`。它會先備份資料庫、建置 `localhost/woow-litellm:1.104.0-0.3.22-r1`、重新啟動 LiteLLM；失敗時回復原本的單元與 `1.104.0-0.3.22`（或 `1.104.0-0.3.16`）映像。這一版不能用 `scripts/cockpit-source.py` 切換。
 - 舊映像不會自動刪除。新版驗收後可執行 `podman rmi localhost/woow-litellm:1.104.0-0.3.22`。
 
 ## 1.104.0-0.3.22（2026-12-27，對齊檢查 PaaS chart 0.3.23，映像不變）
