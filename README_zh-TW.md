@@ -18,7 +18,7 @@ scripts/install.sh
 tests/smoke.sh
 ```
 
-安裝程式在本機建置 `localhost/woow-litellm:1.104.0-0.3.22`，拉取固定 digest 的 PostgreSQL 映像，建立 Podman secrets，然後啟動服務。首次啟動依序建立 Woow 資料表與 salt 複本、執行 Prisma migration、處理舊管理員 session、從資料庫還原 ChatGPT token，再開放 4000 埠。前置步驟失敗時代理不會開放服務。
+安裝程式在本機建置 `localhost/woow-litellm:1.104.0-0.3.24`，拉取固定 digest 的 PostgreSQL 映像，建立 Podman secrets，然後啟動服務。首次啟動依序建立 Woow 資料表與 salt 複本、執行 Prisma migration、處理舊管理員 session、從資料庫還原 ChatGPT token，再開放 4000 埠。前置步驟失敗時代理不會開放服務。
 
 預設網址：`http://127.0.0.1:4000/ui`，帳號預設 `admin`，獨立的 UI 密碼存於 Podman secret `litellm-ui-password`；API master key 是另一個 secret。請勿把憑證貼到對話或工單。對外開放須另外配置 TLS 反向代理與存取控制。API 為 `/v1`，ChatGPT 帳號管理為 `/woow/chatgpt`。
 
@@ -81,7 +81,7 @@ python3 -I -B scripts/cockpit-source.py --rollback "$ID"
 
 ## 升級與資料保護
 
-從 `1.104.0-0.3.16` 升到 `1.104.0-0.3.22`，請把新版另外取出到一個目錄，從那裡執行 `scripts/upgrade.sh`。它會建置新的本機映像並用新映像重新啟動 LiteLLM。舊的 `localhost/woow-litellm:1.104.0-0.3.16` 映像保留供回退，新版驗收後再用 `podman rmi` 移除。這一版不能用 `scripts/cockpit-source.py` 切換。
+從 `1.104.0-0.3.22`（或 `1.104.0-0.3.16`）升到 `1.104.0-0.3.24`，請把新版另外取出到一個目錄，從那裡執行 `scripts/upgrade.sh`。它會建置新的本機映像並用新映像重新啟動 LiteLLM。原本的映像（`localhost/woow-litellm:1.104.0-0.3.22` 或 `1.104.0-0.3.16`）保留供回退，新版驗收後再用 `podman rmi` 移除。這一版不能用 `scripts/cockpit-source.py` 切換。
 
 ```bash
 scripts/backup.sh
