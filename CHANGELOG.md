@@ -2,6 +2,11 @@
 
 本套件的版本就是 LiteLLM 映像標籤 `localhost/woow-litellm:<LiteLLM 版本>-<PaaS chart 版本>`（`quadlet/litellm.container` 的 `Image=`）。只改套件、不換映像的更新以日期區分。
 
+## 1.104.0-0.3.22（2026-12-27，套件更新：設定引擎 2.0.8，映像不變）
+
+- 設定引擎 2.0.8（與 Woow_cockpit `app-settings/` 逐位元組相同，測試釘選 SHA-256）：設定變更的 `try-restart` 回報成功後，再觀察服務 15 秒；服務在這段時間停止、失敗，或被 systemd 反覆重新啟動（例如新設定讓應用一啟動就結束），也算套用失敗並自動回退（2.0.7 看不到這種情況）。有服務重新啟動的套用因此多花約 15 秒。設定頁「等待重新啟動」的提示不再列出主機上沒有的服務，也不列計時器執行的一次性工作。從 2.0.5 升上來，一併帶入 2.0.6–2.0.7：首次安裝欄位的保護（2.0.6）、secret 還不存在時 `podman secret create` 不加 `--replace`（podman 4.9.3 會拒絕），以及背景套用失敗時把這次改過的 env 鍵改回原值並重新套用、頁面顯示「已回退」（2.0.7）。需要認得引擎 2.0.8 的 Cockpit（`BOUND_REPLAY_ENGINES` 含 2.0.8），請先更新 Cockpit 再更新這個套件。
+- `scripts/install.sh` 把 `litellm-backup.service` 從等待重新啟動清單移除：它是 `litellm-backup.timer` 每天執行的一次性工作，改了服務檔只需要 daemon-reload。原本全新安裝後設定頁一直顯示「litellm-backup.service 等待重新啟動」，`scripts/cockpit-source.py` 也會停在 pending restart 檢查。先前安裝留下的項目也會移除；不重新啟動、也不執行備份。
+
 ## 1.104.0-0.3.22（2026-12-25）
 
 對齊 PaaS chart 0.3.22（`d6932b8`）。LiteLLM 仍是 1.104.0，上游映像 digest 和 11 個映像修補不變（含 ChatGPT system 指令修補，先前的版本已內含）。
