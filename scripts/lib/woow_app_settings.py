@@ -1208,7 +1208,8 @@ class Context:
 
     def installed_units(self):
         """The units the package's installed Quadlet and unit files make (quadlet-lib's manifest: "<sha256>  <path>"
-        lines; x.container -> x.service, x.volume -> x-volume.service, ...); None when the manifest cannot be read."""
+        lines; x.container -> x.service, x.volume -> x-volume.service, x.pod -> x-pod.service, ...); None when the
+        manifest cannot be read."""
         try:
             got = read_regular(self.quadlet_dir() / 'manifest', MAX_ENV_FILE, 'manifest')
         except (Refusal, OSError):
@@ -1223,7 +1224,7 @@ class Context:
                 continue
             if kind in ('container', 'kube'):
                 units.add(f'{stem}.service')
-            elif kind in ('volume', 'network', 'image'):
+            elif kind in ('volume', 'network', 'image', 'pod', 'build'):
                 units.add(f'{stem}-{kind}.service')
             elif kind in ('service', 'timer', 'target', 'socket', 'path', 'slice'):
                 units.add(name)
@@ -1402,9 +1403,11 @@ def package_version(ctx, manifest):
 def pending_restart(ctx):
     """Units quadlet-lib still has to restart (an install with --no-start, or units it held). Left out: a unit this host
     does not have and no installed file of the package makes (quadlet-lib keeps a unit it was told about even when the
-    installer did not install it: n8n-worker-runners.service of an n8n in regular mode), and a oneshot service (a job
-    its timer starts, like a backup: it reads its changed unit file at its next run, there is nothing to restart). A
-    unit systemd cannot say anything about is listed."""
+    installer did not install it: n8n-worker-runners.service of an n8n in regular mode), and a oneshot service that does
+    not stay active after it ran (Type=oneshot with RemainAfterExit=no: a job its timer starts, like a backup; it reads
+    its changed unit file at its next run, there is nothing to restart). A oneshot that stays active (RemainAfterExit=
+    yes: Quadlet's -volume/-network/-image services, a provisioning unit) is listed: quadlet-lib restarts it. A unit
+    systemd cannot say anything about is listed. Only what get shows: quadlet-lib reads the file itself."""
     try:
         got = read_regular(ctx.quadlet_dir() / 'pending-restart', MAX_SMALL_FILE, 'pending-restart')
     except (Refusal, OSError):
@@ -1414,13 +1417,14 @@ def pending_restart(ctx):
     installed = None
     pending = []
     for name in names:
-        fields = ctx.unit_properties(name, ('LoadState', 'Type'))
+        fields = ctx.unit_properties(name, ('LoadState', 'Type', 'RemainAfterExit'))
         if fields.get('LoadState') == 'not-found':
             if installed is None:
                 installed = ctx.installed_units() or set()
             if name not in installed:
                 continue
-        elif fields.get('LoadState') == 'loaded' and fields.get('Type') == 'oneshot':
+        elif fields.get('LoadState') == 'loaded' and fields.get('Type') == 'oneshot' \
+                and fields.get('RemainAfterExit') == 'no':
             continue
         pending.append(name)
     return pending
@@ -1995,6 +1999,8 @@ def roll_back(ctx, request, log, budget, restarted=(), crashed=()):
     fields = {field['key']: field for field in manifest['fields']}
     changes = [key for key in request.get('changes', []) if isinstance(key, str) and key in fields]
     deadline = time.monotonic() + budget
+    # a changed password is not put back: the message says the rest was, not that everything was
+    undone = '改回套用前的設定（密碼除外）後' if kept else '改回套用前的設定後'
     if budget < ROLLBACK_MIN_SECONDS:
         return {'rolled_back': False, 'kept': kept, 'rollback_error': '剩下的時間不夠改回套用前的設定。'}
     log.write(f'{now()} rolling back to the settings before this run\n')
@@ -2037,12 +2043,12 @@ def roll_back(ctx, request, log, budget, restarted=(), crashed=()):
             code = run_logged(ctx, install_argv(ctx, manifest, changes), log, deadline - time.monotonic(), extra)
             log.write(f'{now()} {name} exited {code}\n')
             if code:
-                raise Refusal('rollback-failed', f'改回套用前的設定後，安裝程式（{name}）也停止了（結束碼 {code}）。')
+                raise Refusal('rollback-failed', f'{undone}，安裝程式（{name}）也停止了（結束碼 {code}）。')
         units = [u for u in request.get('restart', []) if isinstance(u, str) and u in manifest['units']]
         revive = [u for u in units if u in restarted and
                   (u in crashed or ctx.unit_property(u, 'ActiveState') not in RUNNING_STATES)]
         if revive:
-            log.write(f'{now()} restart {" ".join(revive)} (stopped by the failed restart)\n')
+            log.write(f'{now()} restart {" ".join(revive)} (stopped or failed after this run\'s restart)\n')
             run_logged(ctx, ['systemctl', '--user', 'reset-failed', *revive], log, 30)
             code = run_logged(ctx, ['systemctl', '--user', 'restart', *revive], log,
                               min(600, deadline - time.monotonic()))
@@ -2050,7 +2056,7 @@ def roll_back(ctx, request, log, budget, restarted=(), crashed=()):
             if not code and not down:
                 down = watch_units(ctx, revive, log, deadline)
             if code or down:
-                raise Refusal('rollback-failed', f'改回套用前的設定後，{"、".join(down or revive)} 仍無法啟動。')
+                raise Refusal('rollback-failed', f'{undone}，{"、".join(down or revive)} 仍無法啟動。')
         restart_units(ctx, [u for u in units if u not in revive], log, deadline)
     except (Refusal, OSError) as error:
         reason = str(error) if isinstance(error, Refusal) else f'無法改回設定檔（{error.strerror or type(error).__name__}）。'
