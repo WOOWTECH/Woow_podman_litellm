@@ -26,6 +26,15 @@ Chart 0.3.19 to 0.3.22 also added PaaS-only options that are off by default and 
 
 PaaS-specific tenant provisioning, Kubernetes NetworkPolicy, public Cloudflare ingress, HA Supervisor integration, and the separate `mcp-litellm` management template are outside the single-host Podman package. MCP connections can be set up through LiteLLM, but this package does not deploy an MCP server.
 
+## Chart 0.3.23 check (2026-12-27)
+
+Compared again with Gitea `woow-paas/woow-paas-charts` merge commit `f5ff840222cffc11f2318aa20b5a078bea082151` (PR #393, `charts/litellm` Chart 0.3.23).
+
+- All twelve files in `image/plugin/` (the eleven locked files and `woow_revoke_ui_sessions.py`) have the same SHA-256 and size as `charts/litellm/files/` at that commit. `image/plugin.lock.json` (source `d6932b8`, Chart 0.3.22) still matches them, and the image is unchanged.
+- Between `d6932b8` and `f5ff8402` the only LiteLLM chart changes are the member response mask (`woow_member_mask.py`, `sitecustomize_member_mask.py`), its tests and CI step, the Chart version, and one `values.yaml` comment. No new values keys.
+- The member response mask is PaaS-only and off by default; this package does not ship it (see the PaaS-only paragraph above), so nothing is copied. `WOOWTECH/Woow_ha_litellm` 0.1.17 (`78fce233`, plugin source `d6932b8`) does not ship it either.
+- The package version stays `1.104.0-0.3.22`: the image tag changes only when the image content changes.
+
 ## PostgreSQL 16 to 17
 
 An existing PG16 data directory cannot be opened by PG17. `scripts/install.sh` checks `PG_VERSION` and stops before changing units or secrets. For a migration:
