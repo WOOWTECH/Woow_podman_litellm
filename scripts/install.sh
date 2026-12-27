@@ -293,6 +293,17 @@ if [[ $DRY == 1 ]]; then
   ql_info "dry-run complete; nothing was changed"
   exit 0
 fi
+# ql_install_files lists every changed unit in pending-restart, and only a unit handed to
+# ql_apply_units leaves that list again. litellm-backup.service is never handed to it: it is a
+# oneshot that litellm-backup.timer runs daily, so the daemon-reload below is all a changed file
+# needs. Left on the list, the Cockpit settings page showed "waiting for a restart" for ever and
+# scripts/cockpit-source.py stopped at its pending-restart check. This also clears the entry an
+# earlier install left behind; it restarts and runs nothing.
+pending=${QL_STATE_ROOT:-$HOME/.local/state/woow-quadlet}/$APP/pending-restart
+if [[ -f $pending ]] && grep -qxF litellm-backup.service "$pending"; then
+  sed -i '/^litellm-backup\.service$/d' "$pending" || ql_die "cannot update $pending"
+  [[ -s $pending ]] || rm -f -- "$pending"
+fi
 if grep -qx 'config/config.yaml' <<<"$changed"; then restart_ll=1; fi
 ((restart_ll == 0)) || ql_mark_changed "$APP" "$LL_UNIT"
 if ! podman network exists litellm-net >/dev/null 2>&1; then ql_mark_changed "$APP" litellm-network.service; fi
