@@ -36,7 +36,7 @@ import sys
 HELPERS = {
     'litellm_core_utils/woow_client_guard.py': (
         'woow_client_guard.py',
-        '6acec556b988052ede00e2d237c87562414245d803786a4f861c52ec85762c6e',
+        '537bcb23ae42b54a542f890c770ded178099d969724da188a08250786d0b09b5',
     ),
 }
 

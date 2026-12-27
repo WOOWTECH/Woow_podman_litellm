@@ -65,10 +65,15 @@ _CONNECTION_RE: Final = re.compile(
 )
 _CONNECTION_REPEAT_RE: Final = re.compile(r"Connection error\.(?:[\s:,;-]*Connection error\.)+")
 _TRACEBACK: Final = "Traceback (most recent call last):"
+# Any ``scheme://`` URL (http, ws, grpc, postgresql, postgres+asyncpg, redis, rediss, mysql, amqp,
+# mongodb+srv, ...): an internal host is masked whatever the scheme, and so is the user:password@
+# before it. A comma-separated host list (mongodb://h1:27017,h2:27017/db) is checked host by host.
+_HOST: Final = r"\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+"
 _URL_HOST_RE: Final = re.compile(
-    r"(?P<scheme>\b(?:https?|wss?|grpcs?)://)(?P<userinfo>[^\s/@'\"<>]*@)?"
-    r"(?P<host>\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)"
+    r"(?P<scheme>(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*://)(?P<userinfo>[^\s/@'\"<>]*@)?"
+    rf"(?P<hosts>(?:{_HOST})(?::\d+)?(?:,(?:{_HOST})(?::\d+)?)*)"
 )
+_HOST_PORT_RE: Final = re.compile(rf"(?P<host>{_HOST})(?P<port>:\d+)?")
 _INTERNAL_SUFFIXES: Final = (
     ".local", ".localdomain", ".internal", ".lan", ".intra", ".corp", ".private", ".home.arpa", ".svc",
     ".cluster.local", ".ts.net",
@@ -211,10 +216,15 @@ def _internal_host(host: str) -> bool:
 
 
 def _url_host(match: "re.Match[str]") -> str:
-    host = match.group("host")
-    if not _internal_host(host):
+    parts = [_HOST_PORT_RE.fullmatch(part) for part in match.group("hosts").split(",")]
+    if not any(part and _internal_host(part.group("host")) for part in parts):
         return match.group(0)
-    return match.group("scheme") + REDACTED_HOST
+    hosts = ",".join(
+        (REDACTED_HOST if _internal_host(part.group("host")) else part.group("host")) + (part.group("port") or "")
+        if part else REDACTED_HOST
+        for part in parts
+    )
+    return match.group("scheme") + hosts
 
 
 def _bare_address(match: "re.Match[str]") -> str:

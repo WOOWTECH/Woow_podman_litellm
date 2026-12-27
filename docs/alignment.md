@@ -45,3 +45,10 @@ An existing PG16 data directory cannot be opened by PG17. `scripts/install.sh` c
 4. Check `/health/readiness`, `/v1/models`, `/ui`, `/woow/chatgpt`, and the timer. Update the client endpoint only after acceptance. Keep the original PG16 volume until the new instance is verified.
 
 Restoring a dump from PG16 to PG17 can expose SQL extension or schema incompatibilities. The restore script exits on errors and leaves a failed target for inspection; do not discard the original volume or backup. No in-place destructive migration is automated.
+
+## Client error mask: internal hosts of any scheme (2026-12-27, candidate)
+
+`image/patches/woow_client_guard.py` and `image/patches/apply_m4_batch1.py` are copied byte for byte from `WOOWTECH/Woow_ha_litellm` branch `fix/client-guard-any-scheme-20261227` (`4817444`, PR #36), the owner of the patch chain. The client-facing error mask now hides an internal host in any `scheme://` URL (postgresql, redis, mysql, amqp, mongodb, ...), not only http/ws/grpc; public URLs are unchanged. Found by the runtime test of PR #19 (run 52118228076): `postgresql://…@litellm-postgres.svc:5432` kept its host name.
+
+- `woow_client_guard.py` SHA-256 `537bcb23ae42b54a542f890c770ded178099d969724da188a08250786d0b09b5` (was `6acec556…`); `apply_m4_batch1.py` pins it.
+- The image content changes, so the package version must change before release. It is left unchanged in this candidate: the PaaS image gets the same file through `paas-odoo-ci/litellm/vendor/`, and the version should follow the PaaS chart that ships that image.
