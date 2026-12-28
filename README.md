@@ -18,7 +18,7 @@ scripts/install.sh
 tests/smoke.sh
 ```
 
-The installer builds `localhost/woow-litellm:1.104.0-0.3.22` locally, pulls the digest-pinned PostgreSQL image, creates the secrets, and starts the services. On the first boot it prepares the Woow database tables and salt copy, runs Prisma migrations, revokes old dashboard sessions when credentials changed, restores ChatGPT account files from the database, then opens port 4000. A failed preparation or migration keeps the proxy unavailable.
+The installer builds `localhost/woow-litellm:1.104.0-0.3.22-r1` locally, pulls the digest-pinned PostgreSQL image, creates the secrets, and starts the services. On the first boot it prepares the Woow database tables and salt copy, runs Prisma migrations, revokes old dashboard sessions when credentials changed, restores ChatGPT account files from the database, then opens port 4000. A failed preparation or migration keeps the proxy unavailable.
 
 Default binding is `127.0.0.1:4000`. Change it through `~/.config/litellm/litellm.env` or `scripts/install.sh --bind <IP> --port <PORT>`. The local URL is `http://127.0.0.1:4000/ui`; its bootstrap user defaults to `admin` and its independent password is stored in the Podman secret `litellm-ui-password`. The API master key is a separate secret. Do not post credentials in tickets or chats. A public endpoint needs a separate TLS reverse proxy and access policy.
 
@@ -92,7 +92,7 @@ Verify the previous path and guide. This restores the pointer only. A receipt is
 
 ## Upgrade and data
 
-To move from `1.104.0-0.3.16` to `1.104.0-0.3.22`, run `scripts/upgrade.sh` from a separate checkout of the new version. It builds the new local image and restarts LiteLLM with it. The old `localhost/woow-litellm:1.104.0-0.3.16` image is kept for rollback; remove it with `podman rmi` once the new version is accepted. `scripts/cockpit-source.py` cannot switch to this version.
+To move from `1.104.0-0.3.22` (or `1.104.0-0.3.16`) to `1.104.0-0.3.22-r1`, run `scripts/upgrade.sh` from a separate checkout of the new version. It builds the new local image and restarts LiteLLM with it. The previous image (`localhost/woow-litellm:1.104.0-0.3.22` or `1.104.0-0.3.16`) is kept for rollback; remove it with `podman rmi` once the new version is accepted. `scripts/cockpit-source.py` cannot switch to this version.
 
 `scripts/upgrade.sh` creates a `pg_dump` before changing the proxy. A pre-existing PostgreSQL **16** volume is deliberately rejected by `scripts/install.sh`: PostgreSQL 17 cannot read a PostgreSQL 16 data directory. Export that database with the old package and restore it into a new PostgreSQL 17 volume, preserving the original `LITELLM_SALT_KEY`. Do not remove the original volume until an independently stored dump has been checked. See [migration instructions](docs/alignment.md#postgresql-16-to-17).
 

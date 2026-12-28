@@ -28,9 +28,10 @@ else
   local_fail "config/config.yaml must not ship fixed models"
 fi
 
-# Pinned images only (STANDARD section 3): an exact version, no floating tag.
+# Pinned images only (STANDARD section 3): an exact version, no floating tag. Up to two suffixes, so the
+# package revision tag <LiteLLM>-<chart>-r<N> (CHANGELOG) is accepted.
 while IFS= read -r img; do
-  if [[ $img =~ :[0-9]+\.[0-9]+(\.[0-9]+)?(-[A-Za-z0-9.]+)?(@sha256:[a-f0-9]{64})?$ ]]; then local_ok "pinned $img"; else local_fail "not pinned: $img"; fi
+  if [[ $img =~ :[0-9]+\.[0-9]+(\.[0-9]+)?(-[A-Za-z0-9.]+){0,2}(@sha256:[a-f0-9]{64})?$ ]]; then local_ok "pinned $img"; else local_fail "not pinned: $img"; fi
 done < <(sed -n 's/^Image=//p' "$REPO"/quadlet/*.container)
 
 # The settings page (config/settings.json) stores values that scripts/render-args.sh renders. The
